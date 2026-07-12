@@ -1,0 +1,16 @@
+{"category": "interface", "id": "api:otlp-ingest", "path": ".knowledge/api/otlp-ingest.md", "role": "primary", "title": "OTLP Ingest API", "type": "api"}
+{"category": "structure", "id": "data:telemetry-store", "path": ".knowledge/data/telemetry-store.md", "role": "supporting", "title": "Telemetry Store", "type": "data"}
+{"category": "constraint", "id": "decision:primary-workflows", "path": ".knowledge/decision/primary-workflows.md", "role": "supporting", "title": "Primary Workflows", "type": "decision"}
+{"category": "behavior", "id": "flow:process-wrapper", "path": ".knowledge/flow/process-wrapper.md", "role": "primary", "title": "Process Wrapper Flow", "type": "flow"}
+{"category": "behavior", "id": "flow:standalone-collector", "path": ".knowledge/flow/standalone-collector.md", "role": "primary", "title": "Standalone Collector Flow", "type": "flow"}
+{"category": "constraint", "id": "policy:network-policy", "path": ".knowledge/policy/network-policy.md", "role": "supporting", "title": "Local Network Policy", "type": "policy"}
+{"category": "constraint", "id": "policy:storage-policy", "path": ".knowledge/policy/storage-policy.md", "role": "supporting", "title": "Storage Policy", "type": "policy"}
+{"category": "constraint", "id": "policy:upstream-forwarding", "path": ".knowledge/policy/upstream-forwarding.md", "role": "supporting", "title": "Upstream OTLP Forwarding", "type": "policy"}
+{"category": "objective", "id": "requirement:child-process-health", "path": ".knowledge/requirement/child-process-health.md", "role": "primary", "title": "Child Process Health", "type": "requirement"}
+{"category": "objective", "id": "requirement:ephemeral-local-first", "path": ".knowledge/requirement/ephemeral-local-first.md", "role": "primary", "title": "Ephemeral Local First", "type": "requirement"}
+{"category": "objective", "id": "requirement:signals-scope", "path": ".knowledge/requirement/signals-scope.md", "role": "primary", "title": "Telemetry Signal Scope", "type": "requirement"}
+{"category": "objective", "id": "requirement:trace-log-inspection", "path": ".knowledge/requirement/trace-log-inspection.md", "role": "primary", "title": "Trace Log Inspection", "type": "requirement"}
+{"category": "external", "id": "system:go-implementation", "path": ".knowledge/system/go-implementation.md", "role": "supporting", "title": "Go Implementation", "type": "system"}
+{"category": "vocabulary", "id": "term:auto-instrumentation", "path": ".knowledge/term/auto-instrumentation.md", "role": "supporting", "title": "Auto Instrumentation", "type": "term"}
+{"category": "interface", "id": "ui:web-viewer", "path": ".knowledge/ui/web-viewer.md", "role": "primary", "title": "Web Viewer", "type": "ui"}
+{"category": "objective", "id": "vision:local-otel-viewer", "path": ".knowledge/vision/local-otel-viewer.md", "role": "primary", "title": "Local OpenTelemetry Viewer", "type": "vision"}

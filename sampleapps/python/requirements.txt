@@ -1,0 +1,6 @@
+Flask>=3.1,<4
+opentelemetry-distro>=0.61b0,<0.62
+opentelemetry-exporter-otlp-proto-http>=1.40,<1.41
+opentelemetry-instrumentation-flask>=0.61b0,<0.62
+opentelemetry-instrumentation-logging>=0.61b0,<0.62
+opentelemetry-instrumentation-system-metrics>=0.61b0,<0.62

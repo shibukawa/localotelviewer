@@ -1,0 +1,63 @@
+plugins {
+    id "io.micronaut.application" version "4.6.2"
+}
+
+version = "0.1.0"
+group = "com.example.otelviewer"
+
+repositories {
+    mavenCentral()
+}
+
+micronaut {
+    version = "4.10.17"
+    runtime "netty"
+    testRuntime "junit5"
+    processing {
+        incremental true
+        annotations "com.example.otelviewer.*"
+    }
+}
+
+dependencies {
+    annotationProcessor("io.micronaut:micronaut-inject-java")
+    annotationProcessor("io.micronaut.tracing:micronaut-tracing-opentelemetry-annotation")
+
+    implementation("io.micronaut:micronaut-http-server-netty")
+    implementation("io.micronaut:micronaut-jackson-databind")
+    implementation("io.micronaut.tracing:micronaut-tracing-opentelemetry")
+    implementation("io.micronaut.tracing:micronaut-tracing-opentelemetry-http")
+    implementation("io.opentelemetry:opentelemetry-exporter-otlp")
+    implementation("io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0")
+
+    runtimeOnly("ch.qos.logback:logback-classic")
+    runtimeOnly("org.yaml:snakeyaml")
+
+    testImplementation("io.micronaut:micronaut-http-client")
+    testImplementation("io.micronaut.test:micronaut-test-junit5")
+    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
+}
+
+application {
+    mainClass = "com.example.otelviewer.Application"
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+graalvmNative {
+    binaries {
+        main {
+            imageName = "micronaut-otel-sample"
+            buildArgs.add("--enable-monitoring=jfr")
+            // Netty 4.2 uses Java 25's shared Foreign Memory API arena.
+            buildArgs.add("-H:+SharedArenaSupport")
+        }
+    }
+}
+
+tasks.named("test") {
+    useJUnitPlatform()
+}

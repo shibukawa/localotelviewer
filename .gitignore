@@ -1,0 +1,14 @@
+sampleapps/goapp/goapp
+sampleapps/goapp/goapp.exe
+
+/.cache/
+/otelviewer
+/otelviewer.exe
+/localotelviewer
+/localotelviewer.exe
+/webui/node_modules/
+/webui/*.tsbuildinfo
+sampleapps/goapp/goapp
+sampleapps/goapp/sampleapp
+sampleapps/python/.venv/
+sampleapps/python/__pycache__/
