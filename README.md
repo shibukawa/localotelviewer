@@ -18,6 +18,14 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:19999
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 ```
 
+If both variables are already defined for the `otelviewer process*` command, the wrapper treats them as an explicit external collector configuration. It preserves their values, starts neither the local collection port nor the Web UI, and only runs the instrumented child process:
+
+```sh
+OTEL_EXPORTER_OTLP_ENDPOINT=https://collector.example \
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
+./otelviewer process-java -- java -jar build/app.jar
+```
+
 To run the receiver independently:
 
 ```sh
@@ -69,7 +77,7 @@ Run the commands below from the repository root. Build `otelviewer` first:
 go build -o otelviewer .
 ```
 
-The `process` command starts the viewer on `127.0.0.1:19999` by default and automatically configures the child process's `OTEL_EXPORTER_OTLP_*` environment variables. Add `--open` to open the viewer in a browser. Use `--listen 127.0.0.1:0` to choose an available port instead. Press `Ctrl-C` to stop a sample.
+Unless an explicit external collector is configured as described above, the `process` command starts the viewer on `127.0.0.1:19999` by default and automatically configures the child process's `OTEL_EXPORTER_OTLP_*` environment variables. Add `--open` to open the viewer in a browser. Use `--listen 127.0.0.1:0` to choose an available port instead. Press `Ctrl-C` to stop a sample.
 
 ### Go sample
 

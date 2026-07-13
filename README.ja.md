@@ -18,6 +18,14 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:19999
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 ```
 
+`otelviewer process*` コマンド自身にこの2変数が両方とも定義されている場合、ラッパーは外部コレクターへの明示的な設定とみなします。値を維持したまま、ローカルの収集ポートとWeb UIを起動せず、計装した子プロセスだけを実行します。
+
+```sh
+OTEL_EXPORTER_OTLP_ENDPOINT=https://collector.example \
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
+./otelviewer process-java -- java -jar build/app.jar
+```
+
 レシーバーを単独で起動する場合：
 
 ```sh
@@ -69,7 +77,7 @@ go generate
 go build -o otelviewer .
 ```
 
-`process` コマンドはデフォルトでビューアーを `127.0.0.1:19999` で起動し、子プロセスの `OTEL_EXPORTER_OTLP_*` 環境変数を自動設定します。`--open` を付けるとブラウザも開きます。空きポートを自動選択したい場合は `--listen 127.0.0.1:0` を指定します。サンプルを終了するには `Ctrl-C` を入力してください。
+前述の外部コレクター設定がない場合、`process` コマンドはデフォルトでビューアーを `127.0.0.1:19999` で起動し、子プロセスの `OTEL_EXPORTER_OTLP_*` 環境変数を自動設定します。`--open` を付けるとブラウザも開きます。空きポートを自動選択したい場合は `--listen 127.0.0.1:0` を指定します。サンプルを終了するには `Ctrl-C` を入力してください。
 
 ### Goサンプル
 

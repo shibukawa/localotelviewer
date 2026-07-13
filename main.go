@@ -140,6 +140,12 @@ func process(args []string) error {
 }
 
 func executeProcess(o options, cwd string, cmdArgs, extraEnv []string) error {
+	baseEnv := os.Environ()
+	if hasExplicitOTLPConfig(baseEnv) {
+		fmt.Fprintln(os.Stderr, "OpenTelemetry viewer disabled: using the configured OTLP exporter")
+		return executeChild(cwd, cmdArgs, mergeEnv(baseEnv, extraEnv...), nil)
+	}
+
 	s, err := viewer.New(o.listen, o.max)
 	if err != nil {
 		return err
@@ -150,18 +156,25 @@ func executeProcess(o options, cwd string, cmdArgs, extraEnv []string) error {
 		openBrowser(s.URL())
 	}
 
+	return executeChild(cwd, cmdArgs, mergeEnv(localOTLPEnv(baseEnv, s.URL()), extraEnv...), s.MonitorProcess)
+}
+
+func executeChild(cwd string, cmdArgs, env []string, monitor func(int) func()) error {
 	cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
 	cmd.Dir = cwd
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	cmd.Env = mergeEnv(localOTLPEnv(os.Environ(), s.URL()), extraEnv...)
+	cmd.Env = env
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start %s: %w", cmdArgs[0], err)
 	}
-	stopMonitoring := s.MonitorProcess(cmd.Process.Pid)
-	defer stopMonitoring()
+	if monitor != nil {
+		stopMonitoring := monitor(cmd.Process.Pid)
+		defer stopMonitoring()
+	}
 
 	sigs := make(chan os.Signal, 2)
 	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigs)
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	select {
@@ -171,6 +184,23 @@ func executeProcess(o options, cwd string, cmdArgs, extraEnv []string) error {
 		_ = cmd.Process.Signal(sig)
 		return childResult(<-done)
 	}
+}
+
+func hasExplicitOTLPConfig(env []string) bool {
+	var endpoint, protocol bool
+	for _, item := range env {
+		key, _, ok := strings.Cut(item, "=")
+		if !ok {
+			continue
+		}
+		switch key {
+		case "OTEL_EXPORTER_OTLP_ENDPOINT":
+			endpoint = true
+		case "OTEL_EXPORTER_OTLP_PROTOCOL":
+			protocol = true
+		}
+	}
+	return endpoint && protocol
 }
 
 func mergeEnv(env []string, values ...string) []string {
@@ -254,7 +284,9 @@ func usage(w io.Writer) {
   otelviewer process-dotnet [flags] -- command [args...]
   otelviewer download <java-agent|python-instrumentation|node-instrumentation|dotnet-instrumentation> [flags]
 
-The process command injects a local OTLP/HTTP endpoint into the child environment.
+The process commands inject a local OTLP/HTTP endpoint into the child environment.
+When OTEL_EXPORTER_OTLP_ENDPOINT and OTEL_EXPORTER_OTLP_PROTOCOL are both set,
+their values are preserved and no local receiver or viewer is started.
 Use --listen 127.0.0.1:0 to choose an available port.
 `, defaultServeListen, defaultProcessListen)
 }
