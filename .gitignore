@@ -12,3 +12,6 @@ sampleapps/goapp/goapp
 sampleapps/goapp/sampleapp
 sampleapps/python/.venv/
 sampleapps/python/__pycache__/
+sampleapps/java-auto/build/
+sampleapps/dotnet-auto/bin/
+sampleapps/dotnet-auto/obj/

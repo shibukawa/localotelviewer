@@ -23,12 +23,12 @@ python -m pip install -r requirements.txt
 cd ../..
 ```
 
-Launch the application from the repository root. `otelviewer process` supplies
-the OTLP/HTTP endpoint and exporter settings to the child process.
+Launch the application from the repository root. `otelviewer process-python`
+discovers `.venv`, activates zero-code instrumentation, and supplies the
+OTLP/HTTP endpoint and exporter settings to the child process.
 
 ```sh
-./otelviewer process --open -- sh -c \
-  'cd sampleapps/python && .venv/bin/opentelemetry-instrument .venv/bin/python app.py'
+./otelviewer process-python --cwd sampleapps/python --open -- python app.py
 ```
 
 Generate telemetry from another terminal:

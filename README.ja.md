@@ -8,13 +8,13 @@
 
 ```sh
 go build -o otelviewer .
-./otelviewer process --listen 127.0.0.1:0 --open -- your-command
+./otelviewer process --open -- your-command
 ```
 
 ラッパーは子プロセスに次の環境変数を設定します。
 
 ```text
-OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:<port>
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:19999
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 ```
 
@@ -25,6 +25,31 @@ OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 ```
 
 同じアドレスでUIを配信し、`/v1/traces`、`/v1/logs`、`/v1/metrics` に対するOTLP/HTTP protobufまたはJSONを受信します。テレメトリーはメモリ内だけに保持され、終了時に破棄されます。
+
+### 言語別processヘルパー
+
+専用ラッパーはゼロコード計装を有効化し、バージョン別の一時キャッシュを再利用します。アプリケーション本体のビルドや依存パッケージのインストールは行いません。
+
+```sh
+./otelviewer process-java -- java -jar build/app.jar
+./otelviewer process-python -- python app.py
+./otelviewer process-node -- node app.js
+./otelviewer process-dotnet -- dotnet build/app.dll
+```
+
+必要に応じて `--cwd`、`--service-name`、`--offline` を指定します。JavaはGradle/Maven、Pythonは `VIRTUAL_ENV`、`.venv`、`venv`、`uv.lock`、Node.jsは `package.json`、.NETはプロジェクトファイルから設定を探索します。キャッシュがない場合はランタイム計装だけをダウンロードします。
+
+外部へ通信できない環境では、別の環境で計装を取得して出力ファイルまたはディレクトリをコピーします。
+
+```sh
+./otelviewer download java-agent --output opentelemetry-javaagent.jar
+./otelviewer download python-instrumentation --venv .venv --output otel-python-wheels
+./otelviewer download node-instrumentation --output otel-node
+./otelviewer download dotnet-instrumentation --output otel-dotnet
+```
+
+コピーした成果物を `--agent`、`--instrumentation-cache`、`--instrumentation` のいずれかで指定し、`--offline` を追加します。
+別のコンテナ向け.NETバンドルを準備する場合は `download dotnet-instrumentation --os linux --arch arm64 --libc musl --output otel-dotnet-linux` を使用します。`download node-instrumentation --node-version`は対象Node.jsバージョンをmanifestへ記録します。
 
 ### Web UIの開発
 
@@ -44,7 +69,7 @@ go generate
 go build -o otelviewer .
 ```
 
-`process` コマンドはビューアーを空きポートで起動し、子プロセスの `OTEL_EXPORTER_OTLP_*` 環境変数を自動設定します。`--open` を付けるとブラウザも開きます。サンプルを終了するには `Ctrl-C` を入力してください。
+`process` コマンドはデフォルトでビューアーを `127.0.0.1:19999` で起動し、子プロセスの `OTEL_EXPORTER_OTLP_*` 環境変数を自動設定します。`--open` を付けるとブラウザも開きます。空きポートを自動選択したい場合は `--listen 127.0.0.1:0` を指定します。サンプルを終了するには `Ctrl-C` を入力してください。
 
 ### Goサンプル
 
@@ -82,21 +107,54 @@ python -m pip install -r requirements.txt
 cd ../..
 ```
 
-OpenTelemetryのゼロコード計装ランチャー経由でFlaskアプリケーションを起動します。アプリケーションコード自身にはOpenTelemetry SDKの初期化や計装処理を含めていません。
+PythonヘルパーでFlaskアプリケーションを起動します。`.venv`とゼロコード計装ランチャーは自動検出されます。アプリケーションコード自身にはOpenTelemetry SDKの初期化や計装処理を含めていません。
 
 ```sh
-./otelviewer process --open -- sh -c \
-  'cd sampleapps/python && .venv/bin/opentelemetry-instrument .venv/bin/python app.py'
+./otelviewer process-python --cwd sampleapps/python --open -- python app.py
 ```
 
 `http://localhost:8080` で待ち受けます。Goサンプルと同じ `/`、`/work`、`/error` へのリクエストで、自動計装されたトレース、ログ、メトリクスを生成できます。
 
-### Javaサンプル（JVM）
+### Node.jsサンプル（自動計装）
+
+Node.js 18以降を用意します。依存関係を持たない標準HTTPサーバーで、アプリケーションコードにOpenTelemetryの処理は含まれていません。
+
+```sh
+./otelviewer process-node --open --cwd sampleapps/node-auto -- node app.js
+```
+
+初回起動時にゼロコード計装パッケージを隔離された一時キャッシュへダウンロードします。アプリケーションは `http://localhost:8080` で待ち受けます。前述の `/`、`/work`、`/error` へのリクエストでテレメトリーを生成できます。
+
+### .NETサンプル（自動計装）
+
+.NET 8 SDKを用意し、フレームワーク依存DLLを先にビルドしてから起動します。
+
+```sh
+dotnet build sampleapps/dotnet-auto/dotnet-auto-sample.csproj
+./otelviewer process-dotnet --open --cwd sampleapps/dotnet-auto -- \
+  dotnet bin/Debug/net8.0/dotnet-auto-sample.dll
+```
+
+初回起動時に公式の.NET自動計装バンドルを隔離された一時キャッシュへダウンロードします。アプリケーションにOpenTelemetryのパッケージや初期化処理は含まれておらず、`http://localhost:8080` で待ち受けます。
+
+### Javaサンプル（自動計装）
+
+依存関係を持たないJDK標準HTTPサーバーを、OpenTelemetry Java Agentだけで外部から計装します。JDK 21以降を用意し、先にビルドしてから起動します。
+
+```sh
+./sampleapps/java-auto/build.sh
+./otelviewer process-java --cwd sampleapps/java-auto --open -- \
+  java --add-modules jdk.httpserver -jar build/java-auto-sample.jar
+```
+
+初回起動時にAgentをダウンロードしてキャッシュします。アプリケーションは `http://localhost:8080` で待ち受けます。前述の `/`、`/work`、`/error` へのリクエストでテレメトリーを生成できます。アプリケーションコードにはOpenTelemetryのimportや初期化処理がありません。
+
+### Micronaut Javaサンプル（JVM）
 
 Java 21以降を用意します。Gradle本体のインストールは不要で、同梱のGradle Wrapperを使用します。
 
 ```sh
-./otelviewer process --open -- sh -c 'cd sampleapps/java && ./run-jvm.sh'
+./otelviewer process --cwd sampleapps/java --open -- ./gradlew run
 ```
 
 Javaアプリケーションも `http://localhost:8080` で待ち受けます。別のターミナルからテレメトリーを生成します。
@@ -106,18 +164,18 @@ curl 'http://localhost:8080/work?iterations=250000'
 curl 'http://localhost:8080/error'
 ```
 
-終了時にJFR記録が `sampleapps/java/build/profiles/micronaut-jvm.jfr` に保存されます。JFRが不要な場合は、次のように直接Gradleの `run` タスクをラップできます。
-
-```sh
-./otelviewer process -- sh -c 'cd sampleapps/java && ./gradlew run'
-```
+JFRを有効にする方法はサンプル側のREADMEを参照してください。
 
 ### Javaサンプル（GraalVM Native Image）
 
-GraalVM JDKと `native-image` を用意して、次のコマンドを実行します。初回はNative Imageのビルドに時間がかかります。
+GraalVM JDKと `native-image` を用意し、Native Imageを先にビルドしてから汎用ラッパーで起動します。
 
 ```sh
-./otelviewer process --open -- sh -c 'cd sampleapps/java && ./run-native.sh'
+cd sampleapps/java
+./gradlew nativeCompile
+cd ../..
+./otelviewer process --cwd sampleapps/java --open -- \
+  build/native/nativeCompile/micronaut-otel-sample
 ```
 
-終了時のJFR記録は `sampleapps/java/build/profiles/micronaut-native.jfr` に保存されます。各サンプル固有の設定やプロファイル確認方法については、[GoサンプルのREADME](sampleapps/goapp/README.md)、[PythonサンプルのREADME](sampleapps/python/README.md)、[JavaサンプルのREADME](sampleapps/java/README.md) を参照してください。
+各サンプル固有の設定やプロファイル確認方法については、[GoサンプルのREADME](sampleapps/goapp/README.md)、[PythonサンプルのREADME](sampleapps/python/README.md)、[Node.jsサンプルのREADME](sampleapps/node-auto/README.md)、[.NETサンプルのREADME](sampleapps/dotnet-auto/README.md)、[Java AgentサンプルのREADME](sampleapps/java-auto/README.md)、[Micronaut JavaサンプルのREADME](sampleapps/java/README.md) を参照してください。

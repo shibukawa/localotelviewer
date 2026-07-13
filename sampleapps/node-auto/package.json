@@ -1,0 +1,13 @@
+{
+  "name": "node-auto-sample",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dependency-free Node.js application for otelviewer automatic instrumentation",
+  "scripts": {
+    "start": "node app.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

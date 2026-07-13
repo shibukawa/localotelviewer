@@ -1,6 +1,14 @@
 {"category": "interface", "id": "api:otlp-ingest", "path": ".knowledge/api/otlp-ingest.md", "role": "primary", "title": "OTLP Ingest API", "type": "api"}
 {"category": "structure", "id": "data:telemetry-store", "path": ".knowledge/data/telemetry-store.md", "role": "supporting", "title": "Telemetry Store", "type": "data"}
 {"category": "constraint", "id": "decision:primary-workflows", "path": ".knowledge/decision/primary-workflows.md", "role": "supporting", "title": "Primary Workflows", "type": "decision"}
+{"category": "behavior", "id": "flow:download-dotnet-instrumentation", "path": ".knowledge/flow/download-dotnet-instrumentation.md", "role": "primary", "title": ".NET Instrumentation Download", "type": "flow"}
+{"category": "behavior", "id": "flow:download-java-agent", "path": ".knowledge/flow/download-java-agent.md", "role": "primary", "title": "Java Agent Download", "type": "flow"}
+{"category": "behavior", "id": "flow:download-node-instrumentation", "path": ".knowledge/flow/download-node-instrumentation.md", "role": "primary", "title": "Node.js Instrumentation Download", "type": "flow"}
+{"category": "behavior", "id": "flow:download-python-instrumentation", "path": ".knowledge/flow/download-python-instrumentation.md", "role": "primary", "title": "Python Instrumentation Download", "type": "flow"}
+{"category": "behavior", "id": "flow:process-dotnet", "path": ".knowledge/flow/process-dotnet.md", "role": "primary", "title": ".NET Process Helper", "type": "flow"}
+{"category": "behavior", "id": "flow:process-java", "path": ".knowledge/flow/process-java.md", "role": "primary", "title": "Java Process Helper", "type": "flow"}
+{"category": "behavior", "id": "flow:process-node", "path": ".knowledge/flow/process-node.md", "role": "primary", "title": "Node.js Process Helper", "type": "flow"}
+{"category": "behavior", "id": "flow:process-python", "path": ".knowledge/flow/process-python.md", "role": "primary", "title": "Python Process Helper", "type": "flow"}
 {"category": "behavior", "id": "flow:process-wrapper", "path": ".knowledge/flow/process-wrapper.md", "role": "primary", "title": "Process Wrapper Flow", "type": "flow"}
 {"category": "behavior", "id": "flow:standalone-collector", "path": ".knowledge/flow/standalone-collector.md", "role": "primary", "title": "Standalone Collector Flow", "type": "flow"}
 {"category": "constraint", "id": "policy:network-policy", "path": ".knowledge/policy/network-policy.md", "role": "supporting", "title": "Local Network Policy", "type": "policy"}
@@ -9,6 +17,7 @@
 {"category": "objective", "id": "requirement:child-process-health", "path": ".knowledge/requirement/child-process-health.md", "role": "primary", "title": "Child Process Health", "type": "requirement"}
 {"category": "objective", "id": "requirement:ephemeral-local-first", "path": ".knowledge/requirement/ephemeral-local-first.md", "role": "primary", "title": "Ephemeral Local First", "type": "requirement"}
 {"category": "objective", "id": "requirement:signals-scope", "path": ".knowledge/requirement/signals-scope.md", "role": "primary", "title": "Telemetry Signal Scope", "type": "requirement"}
+{"category": "objective", "id": "requirement:simple-process-examples", "path": ".knowledge/requirement/simple-process-examples.md", "role": "primary", "title": "Simple Process Examples", "type": "requirement"}
 {"category": "objective", "id": "requirement:trace-log-inspection", "path": ".knowledge/requirement/trace-log-inspection.md", "role": "primary", "title": "Trace Log Inspection", "type": "requirement"}
 {"category": "external", "id": "system:go-implementation", "path": ".knowledge/system/go-implementation.md", "role": "supporting", "title": "Go Implementation", "type": "system"}
 {"category": "vocabulary", "id": "term:auto-instrumentation", "path": ".knowledge/term/auto-instrumentation.md", "role": "supporting", "title": "Auto Instrumentation", "type": "term"}

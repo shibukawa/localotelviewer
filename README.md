@@ -8,13 +8,13 @@ A small, ephemeral OpenTelemetry viewer for local development. It is a single Go
 
 ```sh
 go build -o otelviewer .
-./otelviewer process --listen 127.0.0.1:0 --open -- your-command
+./otelviewer process --open -- your-command
 ```
 
 The wrapper sets these variables for the child process:
 
 ```text
-OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:<port>
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:19999
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 ```
 
@@ -25,6 +25,31 @@ To run the receiver independently:
 ```
 
 The same address serves the UI and accepts OTLP/HTTP protobuf or JSON at `/v1/traces`, `/v1/logs`, and `/v1/metrics`. Telemetry is kept only in memory and discarded on exit.
+
+### Language-aware process helpers
+
+The specialized wrappers activate zero-code instrumentation and reuse a versioned temporary cache. They do not build the application or install its application dependencies.
+
+```sh
+./otelviewer process-java -- java -jar build/app.jar
+./otelviewer process-python -- python app.py
+./otelviewer process-node -- node app.js
+./otelviewer process-dotnet -- dotnet build/app.dll
+```
+
+Use `--cwd`, `--service-name`, and `--offline` as needed. Java discovers Gradle or Maven project names, Python discovers `VIRTUAL_ENV`, `.venv`, `venv`, or `uv.lock`, Node.js reads `package.json`, and .NET reads a project file. On a cache miss the wrapper downloads only the runtime instrumentation.
+
+For an environment without outbound network access, prepare instrumentation elsewhere and copy the output directory or file into it:
+
+```sh
+./otelviewer download java-agent --output opentelemetry-javaagent.jar
+./otelviewer download python-instrumentation --venv .venv --output otel-python-wheels
+./otelviewer download node-instrumentation --output otel-node
+./otelviewer download dotnet-instrumentation --output otel-dotnet
+```
+
+Pass the copied artifact with `--agent`, `--instrumentation-cache`, or `--instrumentation` and add `--offline`.
+Use `download dotnet-instrumentation --os linux --arch arm64 --libc musl --output otel-dotnet-linux` when preparing a bundle for a different container target; `download node-instrumentation --node-version` records the target Node.js version in its manifest.
 
 ### Web UI development
 
@@ -44,7 +69,7 @@ Run the commands below from the repository root. Build `otelviewer` first:
 go build -o otelviewer .
 ```
 
-The `process` command starts the viewer on an available port and automatically configures the child process's `OTEL_EXPORTER_OTLP_*` environment variables. Add `--open` to open the viewer in a browser. Press `Ctrl-C` to stop a sample.
+The `process` command starts the viewer on `127.0.0.1:19999` by default and automatically configures the child process's `OTEL_EXPORTER_OTLP_*` environment variables. Add `--open` to open the viewer in a browser. Use `--listen 127.0.0.1:0` to choose an available port instead. Press `Ctrl-C` to stop a sample.
 
 ### Go sample
 
@@ -82,21 +107,54 @@ python -m pip install -r requirements.txt
 cd ../..
 ```
 
-Run the Flask application through the OpenTelemetry zero-code launcher. The application itself contains no OpenTelemetry SDK or instrumentation code.
+Run the Flask application through the Python helper. It finds `.venv` and activates the zero-code launcher; the application itself contains no OpenTelemetry SDK or instrumentation code.
 
 ```sh
-./otelviewer process --open -- sh -c \
-  'cd sampleapps/python && .venv/bin/opentelemetry-instrument .venv/bin/python app.py'
+./otelviewer process-python --cwd sampleapps/python --open -- python app.py
 ```
 
 It listens on `http://localhost:8080`; use the same `/`, `/work`, and `/error` requests shown for the Go sample to generate automatically instrumented traces, logs, and metrics.
 
-### Java sample on the JVM
+### Node.js sample (automatic instrumentation)
+
+Install Node.js 18 or later. The dependency-free sample uses the built-in HTTP server and contains no OpenTelemetry code.
+
+```sh
+./otelviewer process-node --open --cwd sampleapps/node-auto -- node app.js
+```
+
+The first run downloads the zero-code instrumentation packages into an isolated temporary cache. The application listens on `http://localhost:8080`; use the same `/`, `/work`, and `/error` requests shown above.
+
+### .NET sample (automatic instrumentation)
+
+Install the .NET 8 SDK and build the sample before launching its framework-dependent DLL:
+
+```sh
+dotnet build sampleapps/dotnet-auto/dotnet-auto-sample.csproj
+./otelviewer process-dotnet --open --cwd sampleapps/dotnet-auto -- \
+  dotnet bin/Debug/net8.0/dotnet-auto-sample.dll
+```
+
+The first run downloads the official .NET automatic instrumentation bundle into an isolated temporary cache. The application contains no OpenTelemetry packages or setup and listens on `http://localhost:8080`.
+
+### Java sample with automatic instrumentation
+
+This dependency-free JDK HTTP server is instrumented entirely by the OpenTelemetry Java Agent. Install JDK 21 or later and build it first:
+
+```sh
+./sampleapps/java-auto/build.sh
+./otelviewer process-java --cwd sampleapps/java-auto --open -- \
+  java --add-modules jdk.httpserver -jar build/java-auto-sample.jar
+```
+
+The first run downloads and caches the agent. The application listens on `http://localhost:8080`; use the same `/`, `/work`, and `/error` requests shown above. The application source contains no OpenTelemetry imports or setup.
+
+### Micronaut Java sample on the JVM
 
 Install Java 21 or later. A separate Gradle installation is not required because the sample includes the Gradle Wrapper.
 
 ```sh
-./otelviewer process --open -- sh -c 'cd sampleapps/java && ./run-jvm.sh'
+./otelviewer process --cwd sampleapps/java --open -- ./gradlew run
 ```
 
 The Java application also listens on `http://localhost:8080`. Generate telemetry from another terminal:
@@ -106,18 +164,18 @@ curl 'http://localhost:8080/work?iterations=250000'
 curl 'http://localhost:8080/error'
 ```
 
-When the application exits, its JFR recording is written to `sampleapps/java/build/profiles/micronaut-jvm.jfr`. To run without JFR, wrap the Gradle `run` task directly:
-
-```sh
-./otelviewer process -- sh -c 'cd sampleapps/java && ./gradlew run'
-```
+See the sample README for optional JFR recording commands.
 
 ### Java sample as a GraalVM Native Image
 
-Install a GraalVM JDK with `native-image`, then run the following command. The initial Native Image build may take some time.
+Install a GraalVM JDK with `native-image` and build the image before launching it through the generic wrapper:
 
 ```sh
-./otelviewer process --open -- sh -c 'cd sampleapps/java && ./run-native.sh'
+cd sampleapps/java
+./gradlew nativeCompile
+cd ../..
+./otelviewer process --cwd sampleapps/java --open -- \
+  build/native/nativeCompile/micronaut-otel-sample
 ```
 
-When the application exits, its JFR recording is written to `sampleapps/java/build/profiles/micronaut-native.jfr`. See the [Go sample README](sampleapps/goapp/README.md), [Python sample README](sampleapps/python/README.md), and [Java sample README](sampleapps/java/README.md) for sample-specific configuration and profiling instructions.
+See the [Go sample README](sampleapps/goapp/README.md), [Python sample README](sampleapps/python/README.md), [Node.js sample README](sampleapps/node-auto/README.md), [.NET sample README](sampleapps/dotnet-auto/README.md), [Java Agent sample README](sampleapps/java-auto/README.md), and [Micronaut Java sample README](sampleapps/java/README.md) for sample-specific configuration and profiling instructions.

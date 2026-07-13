@@ -18,11 +18,18 @@ import (
 	"github.com/shibukawa/localotelviewer/internal/viewer"
 )
 
-const version = "0.1.0"
+const (
+	version              = "0.1.0"
+	defaultServeListen   = "127.0.0.1:4318"
+	defaultProcessListen = "127.0.0.1:19999"
+)
 
 func main() {
 	log.SetFlags(0)
 	if err := run(os.Args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return
+		}
 		var exitErr exitCodeError
 		if errors.As(err, &exitErr) {
 			os.Exit(exitErr.code)
@@ -42,6 +49,16 @@ func run(args []string) error {
 		return serve(args[1:])
 	case "process", "run":
 		return process(args[1:])
+	case "process-java":
+		return processJava(args[1:])
+	case "process-python":
+		return processPython(args[1:])
+	case "process-node":
+		return processNode(args[1:])
+	case "process-dotnet":
+		return processDotnet(args[1:])
+	case "download":
+		return downloadInstrumentation(args[1:])
 	case "version", "--version", "-v":
 		fmt.Println(version)
 		return nil
@@ -58,6 +75,7 @@ type options struct {
 	listen string
 	open   bool
 	max    int
+	cwd    string
 }
 
 func flags(name, defaultListen string, args []string) (*flag.FlagSet, options, error) {
@@ -67,12 +85,15 @@ func flags(name, defaultListen string, args []string) (*flag.FlagSet, options, e
 	fs.StringVar(&o.listen, "listen", defaultListen, "OTLP/HTTP and viewer listen address (port 0 chooses a free port)")
 	fs.BoolVar(&o.open, "open", false, "open the viewer in the default browser")
 	fs.IntVar(&o.max, "max-items", 10000, "maximum retained items per signal")
+	if name == "process" {
+		fs.StringVar(&o.cwd, "cwd", "", "working directory for the child process")
+	}
 	err := fs.Parse(args)
 	return fs, o, err
 }
 
 func serve(args []string) error {
-	fs, o, err := flags("serve", "127.0.0.1:4318", args)
+	fs, o, err := flags("serve", defaultServeListen, args)
 	if err != nil {
 		return err
 	}
@@ -96,7 +117,7 @@ func serve(args []string) error {
 }
 
 func process(args []string) error {
-	fs, o, err := flags("process", "127.0.0.1:0", args)
+	fs, o, err := flags("process", defaultProcessListen, args)
 	if err != nil {
 		return err
 	}
@@ -108,6 +129,17 @@ func process(args []string) error {
 		return errors.New("usage: otelviewer process [flags] -- command [args...]")
 	}
 
+	cwd := ""
+	if o.cwd != "" {
+		cwd, err = workingDir(o.cwd)
+		if err != nil {
+			return err
+		}
+	}
+	return executeProcess(o, cwd, cmdArgs, nil)
+}
+
+func executeProcess(o options, cwd string, cmdArgs, extraEnv []string) error {
 	s, err := viewer.New(o.listen, o.max)
 	if err != nil {
 		return err
@@ -119,8 +151,9 @@ func process(args []string) error {
 	}
 
 	cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
+	cmd.Dir = cwd
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	cmd.Env = localOTLPEnv(os.Environ(), s.URL())
+	cmd.Env = mergeEnv(localOTLPEnv(os.Environ(), s.URL()), extraEnv...)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start %s: %w", cmdArgs[0], err)
 	}
@@ -138,6 +171,27 @@ func process(args []string) error {
 		_ = cmd.Process.Signal(sig)
 		return childResult(<-done)
 	}
+}
+
+func mergeEnv(env []string, values ...string) []string {
+	replace := make(map[string]string, len(values))
+	for _, item := range values {
+		key, _, ok := strings.Cut(item, "=")
+		if ok {
+			replace[key] = item
+		}
+	}
+	out := make([]string, 0, len(env)+len(replace))
+	for _, item := range env {
+		key, _, _ := strings.Cut(item, "=")
+		if _, ok := replace[key]; !ok {
+			out = append(out, item)
+		}
+	}
+	for _, item := range replace {
+		out = append(out, item)
+	}
+	return out
 }
 
 func localOTLPEnv(env []string, endpoint string) []string {
@@ -191,9 +245,16 @@ func openBrowser(url string) {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, `Usage:
-  otelviewer serve [--listen 127.0.0.1:4318] [--open]
-  otelviewer process [--listen 127.0.0.1:0] [--open] -- command [args...]
+	fmt.Fprintf(w, `Usage:
+  otelviewer serve [--listen %s] [--open]
+  otelviewer process [--listen %s] [--open] [--cwd dir] -- command [args...]
+  otelviewer process-java [flags] -- command [args...]
+  otelviewer process-python [flags] -- command [args...]
+  otelviewer process-node [flags] -- command [args...]
+  otelviewer process-dotnet [flags] -- command [args...]
+  otelviewer download <java-agent|python-instrumentation|node-instrumentation|dotnet-instrumentation> [flags]
 
-The process command injects a local OTLP/HTTP endpoint into the child environment.`)
+The process command injects a local OTLP/HTTP endpoint into the child environment.
+Use --listen 127.0.0.1:0 to choose an available port.
+`, defaultServeListen, defaultProcessListen)
 }

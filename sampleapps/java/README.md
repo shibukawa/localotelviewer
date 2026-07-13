@@ -11,27 +11,29 @@ One Micronaut 4 application demonstrates telemetry from the Micronaut OpenTeleme
 
 ## Run on the JVM
 
-Point the application at an OTLP/HTTP receiver and start it with JFR:
+From the repository root, start the application through `otelviewer` with JFR enabled:
 
 ```sh
-OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
-OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
-./run-jvm.sh
+mkdir -p sampleapps/java/build/profiles
+JAVA_TOOL_OPTIONS="-XX:StartFlightRecording=filename=build/profiles/micronaut-jvm.jfr,settings=profile,dumponexit=true" \
+  ./otelviewer process --cwd sampleapps/java --open -- ./gradlew run
 ```
 
-If JFR is not needed, use `./gradlew run`. The recording is written to `build/profiles/micronaut-jvm.jfr` when the process exits.
+If JFR is not needed, omit `JAVA_TOOL_OPTIONS`. The recording is written to `sampleapps/java/build/profiles/micronaut-jvm.jfr` when the process exits.
 
 ## Run as a GraalVM Native Image
 
-Use a GraalVM JDK with `native-image` installed:
+Use a GraalVM JDK with `native-image` installed. Build the native image first, then launch the executable directly through `otelviewer`:
 
 ```sh
-OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
-OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
-./run-native.sh
+./sampleapps/java/gradlew -p sampleapps/java nativeCompile
+mkdir -p sampleapps/java/build/profiles
+./otelviewer process --cwd sampleapps/java --open -- \
+  build/native/nativeCompile/micronaut-otel-sample \
+  -XX:StartFlightRecording=filename=build/profiles/micronaut-native.jfr,settings=profile,dumponexit=true
 ```
 
-The build includes `--enable-monitoring=jfr`; the recording is written to `build/profiles/micronaut-native.jfr` when the process exits. Native Image JFR contains fewer VM-internal events than HotSpot JFR, but the custom workload event is available on both. The build also enables shared Foreign Memory API arenas required by Netty 4.2 on GraalVM JDK 25.
+The build includes `--enable-monitoring=jfr`; the recording is written to `sampleapps/java/build/profiles/micronaut-native.jfr` when the process exits. Native Image JFR contains fewer VM-internal events than HotSpot JFR, but the custom workload event is available on both. The build also enables shared Foreign Memory API arenas required by Netty 4.2 on GraalVM JDK 25.
 
 ## Generate telemetry
 

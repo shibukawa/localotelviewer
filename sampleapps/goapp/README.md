@@ -18,7 +18,7 @@ OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
 go run .
 ```
 
-Run it through the future viewer wrapper:
+Run it through the viewer wrapper:
 
 ```sh
 otelviewer process -- go run ./sampleapps/goapp
