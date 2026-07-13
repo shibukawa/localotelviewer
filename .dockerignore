@@ -1,0 +1,10 @@
+.git
+.github
+.cache
+.knowledge
+webui/node_modules
+sampleapps
+*.md
+localotelviewer
+otelviewer
+main
