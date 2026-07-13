@@ -43,3 +43,14 @@ Use `SAMPLE_ADDR=:8081` to change the listen address. To run against another
 OTLP/HTTP receiver directly, set `OTEL_EXPORTER_OTLP_ENDPOINT`,
 `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, and `OTEL_SERVICE_NAME`, then run
 `opentelemetry-instrument python app.py` from this directory.
+
+## Container
+
+The multi-stage image installs the application and instrumentation into a virtual environment and copies `otelviewer` from `ghcr.io/shibukawa/localotelviewer:latest`:
+
+```sh
+docker build -t otelviewer-python-sample .
+docker run --rm -p 8080:8080 -p 19999:19999 otelviewer-python-sample
+```
+
+The image entrypoint is `./otelviewer process-python ... -- python`, and its default command is `app.py`. Open the sample at `http://localhost:8080` and the viewer at `http://localhost:19999`.

@@ -45,3 +45,14 @@ Configuration:
 - `SAMPLE_ADDR`: HTTP listen address, default `:8080`.
 - `OTEL_SERVICE_NAME`: resource service name, default `otelviewer-sample`.
 - Standard `OTEL_EXPORTER_OTLP_*` variables configure all exporters.
+
+## Container
+
+The multi-stage image builds the Go application and copies `otelviewer` from `ghcr.io/shibukawa/localotelviewer:latest`:
+
+```sh
+docker build -t otelviewer-go-sample .
+docker run --rm -p 8080:8080 -p 19999:19999 otelviewer-go-sample
+```
+
+Open the sample at `http://localhost:8080` and the viewer at `http://localhost:19999`.

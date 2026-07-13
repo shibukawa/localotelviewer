@@ -40,3 +40,14 @@ Run the tests without installing dependencies:
 cd sampleapps/node-auto
 npm test
 ```
+
+## Container
+
+The multi-stage image tests the application and copies it together with `otelviewer` from `ghcr.io/shibukawa/localotelviewer:latest`:
+
+```sh
+docker build -t otelviewer-node-sample .
+docker run --rm -p 8080:8080 -p 19999:19999 otelviewer-node-sample
+```
+
+The image entrypoint is `./otelviewer process-node ... -- node`, and its default command is `app.js`. The first start downloads the Node.js instrumentation into the container cache. Open the sample at `http://localhost:8080` and the viewer at `http://localhost:19999`.

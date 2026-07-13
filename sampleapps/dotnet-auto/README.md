@@ -42,3 +42,14 @@ curl http://localhost:8080/error
 Set `SAMPLE_PORT` to change the application port. Standard `OTEL_*` environment
 variables configure the instrumentation; `otelviewer process-dotnet` supplies
 its local OTLP/HTTP endpoint automatically.
+
+## Container
+
+The multi-stage image publishes the application and copies it together with `otelviewer` from `ghcr.io/shibukawa/localotelviewer:latest`:
+
+```sh
+docker build -t otelviewer-dotnet-sample .
+docker run --rm -p 8080:8080 -p 19999:19999 otelviewer-dotnet-sample
+```
+
+The image entrypoint is `./otelviewer process-dotnet ... -- dotnet`, and its default command is `dotnet-auto-sample.dll`. The first start downloads the .NET automatic-instrumentation bundle into the container cache. Open the sample at `http://localhost:8080` and the viewer at `http://localhost:19999`.

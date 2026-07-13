@@ -34,6 +34,22 @@ OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
 
 同じアドレスでUIを配信し、`/v1/traces`、`/v1/logs`、`/v1/metrics` に対するOTLP/HTTP protobufまたはJSONを受信します。テレメトリーはメモリ内だけに保持され、終了時に破棄されます。
 
+### コンテナイメージ
+
+`main`およびバージョンタグへのpush時に、`linux/amd64`と`linux/arm64`のイメージをビルドして`ghcr.io/shibukawa/localotelviewer`へ公開します。Pull Requestでは公開せず、イメージのビルドだけを検証します。
+
+```sh
+docker run --rm -p 4318:4318 ghcr.io/shibukawa/localotelviewer:latest
+```
+
+イメージはnon-rootユーザーで`serve --listen 0.0.0.0:4318`を起動します。Goバイナリは`CGO_ENABLED=0`、`-trimpath`、`-ldflags="-s -w"`でビルドし、`upx --lzma`で圧縮してdistroless実行イメージへ配置します。同じイメージをローカルでビルドする場合：
+
+```sh
+docker build -t localotelviewer .
+```
+
+distrolessイメージは単独レシーバー用途です。シェルや`process*`ヘルパーが必要とする各言語のランタイムは含みません。
+
 ### 言語別processヘルパー
 
 専用ラッパーはゼロコード計装を有効化し、バージョン別の一時キャッシュを再利用します。アプリケーション本体のビルドや依存パッケージのインストールは行いません。
@@ -187,3 +203,7 @@ cd ../..
 ```
 
 各サンプル固有の設定やプロファイル確認方法については、[GoサンプルのREADME](sampleapps/goapp/README.md)、[PythonサンプルのREADME](sampleapps/python/README.md)、[Node.jsサンプルのREADME](sampleapps/node-auto/README.md)、[.NETサンプルのREADME](sampleapps/dotnet-auto/README.md)、[Java AgentサンプルのREADME](sampleapps/java-auto/README.md)、[Micronaut JavaサンプルのREADME](sampleapps/java/README.md) を参照してください。
+
+## ライセンス
+
+Copyright (C) 2026 渋川よしき。本ソフトウェアは[GNU Affero General Public License v3.0 only](LICENSE)（`AGPL-3.0-only`）で提供します。

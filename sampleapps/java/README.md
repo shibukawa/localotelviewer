@@ -58,3 +58,14 @@ jfr print --events com.example.otelviewer.WorkService\$WorkProfileEvent build/pr
 ```
 
 Standard `OTEL_*` environment variables configure the Micronaut-managed OpenTelemetry SDK. Set a per-signal endpoint such as `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` when needed.
+
+## Container
+
+The multi-stage image creates the Gradle application distribution and copies it together with `otelviewer` from `ghcr.io/shibukawa/localotelviewer:latest`:
+
+```sh
+docker build -t otelviewer-micronaut-sample .
+docker run --rm -p 8080:8080 -p 19999:19999 otelviewer-micronaut-sample
+```
+
+The image entrypoint is `./otelviewer process ... --`, and its default command is the built Micronaut launcher. Open the sample at `http://localhost:8080` and the viewer at `http://localhost:19999`.

@@ -44,3 +44,14 @@ java --add-modules jdk.httpserver -jar build/java-auto-sample.jar
 Set `SAMPLE_PORT` to change the application port. Standard `OTEL_*` environment
 variables configure the agent; `otelviewer process` supplies its local OTLP/HTTP
 endpoint automatically.
+
+## Container
+
+The multi-stage image compiles the application JAR and copies it together with `otelviewer` from `ghcr.io/shibukawa/localotelviewer:latest`:
+
+```sh
+docker build -t otelviewer-java-sample .
+docker run --rm -p 8080:8080 -p 19999:19999 otelviewer-java-sample
+```
+
+The image entrypoint is `./otelviewer process-java ... -- java --add-modules jdk.httpserver -jar`, and its default command is `java-auto-sample.jar`. The first start downloads the Java agent into the container cache. Open the sample at `http://localhost:8080` and the viewer at `http://localhost:19999`.

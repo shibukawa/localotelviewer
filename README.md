@@ -34,6 +34,22 @@ To run the receiver independently:
 
 The same address serves the UI and accepts OTLP/HTTP protobuf or JSON at `/v1/traces`, `/v1/logs`, and `/v1/metrics`. Telemetry is kept only in memory and discarded on exit.
 
+### Container image
+
+Pushes to `main` and version tags build `linux/amd64` and `linux/arm64` images and publish them to `ghcr.io/shibukawa/localotelviewer`. Pull requests build the image without publishing it.
+
+```sh
+docker run --rm -p 4318:4318 ghcr.io/shibukawa/localotelviewer:latest
+```
+
+The image starts `serve --listen 0.0.0.0:4318` as a non-root user. The Go binary is built with `CGO_ENABLED=0`, `-trimpath`, and `-ldflags="-s -w"`, compressed with `upx --lzma`, and placed in a distroless runtime image. To build the same image locally:
+
+```sh
+docker build -t localotelviewer .
+```
+
+The distroless image is intended for the standalone receiver. It does not include a shell or the language runtimes required by the `process*` helpers.
+
 ### Language-aware process helpers
 
 The specialized wrappers activate zero-code instrumentation and reuse a versioned temporary cache. They do not build the application or install its application dependencies.
@@ -187,3 +203,7 @@ cd ../..
 ```
 
 See the [Go sample README](sampleapps/goapp/README.md), [Python sample README](sampleapps/python/README.md), [Node.js sample README](sampleapps/node-auto/README.md), [.NET sample README](sampleapps/dotnet-auto/README.md), [Java Agent sample README](sampleapps/java-auto/README.md), and [Micronaut Java sample README](sampleapps/java/README.md) for sample-specific configuration and profiling instructions.
+
+## License
+
+Copyright (C) 2026 渋川よしき. Licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`).
