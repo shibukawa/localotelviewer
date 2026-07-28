@@ -5,10 +5,12 @@ import io.micronaut.http.MediaType;
 import io.micronaut.http.annotation.Controller;
 import io.micronaut.http.annotation.Get;
 import io.micronaut.http.annotation.QueryValue;
+import io.micronaut.core.annotation.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Controller
 public class SampleController {
@@ -29,8 +31,10 @@ public class SampleController {
     }
 
     @Get(uri = "/work{?iterations}", produces = MediaType.APPLICATION_JSON)
-    public WorkService.WorkResult work(@QueryValue(defaultValue = "250000") int iterations) {
-        return workService.run(iterations);
+    public WorkService.WorkResult work(@QueryValue(defaultValue = "250000") int iterations,
+                                       @Nullable @QueryValue Boolean error) {
+        boolean shouldFail = error != null ? error : ThreadLocalRandom.current().nextInt(100) < 12;
+        return workService.run(iterations, shouldFail);
     }
 
     @Get("/error")

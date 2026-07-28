@@ -3,11 +3,11 @@ id: flow:process-dotnet
 type: flow
 title: .NET Process Helper
 ---
-`otelviewer process-dotnet` runs a previously built framework-dependent .NET application with automatic CLR instrumentation.
+`localotelviewer process-dotnet` runs a previously built framework-dependent .NET application with automatic CLR instrumentation.
 
 ```yaml
 command:
-  shape: otelviewer process-dotnet [--cwd dir] [--service-name name] [--instrumentation path] [--instrumentation-version version] -- command args...
+  shape: localotelviewer process-dotnet [--cwd dir] [--service-name name] [--instrumentation path] [--instrumentation-version version] -- command args...
   accepted_launchers:
     - dotnet application.dll
     - dotnet run --no-build

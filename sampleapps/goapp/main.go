@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -18,6 +19,7 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
@@ -219,25 +221,77 @@ func (t *telemetry) index(w http.ResponseWriter, r *http.Request) {
 
 func (t *telemetry) work(w http.ResponseWriter, r *http.Request) {
 	t.observe(r, "work", func(ctx context.Context) error {
-		// OpenTelemetry manual span starts here. Child spans use the request Context,
-		// which makes them children of the server span created by otelhttp.
-		ctx, span := t.tracer.Start(ctx, "simulate-work")
-		defer span.End()
-
 		iterations := queryInt(r, "iterations", 25000)
-		span.SetAttributes(attribute.Int("sample.iterations", iterations))
+		orderID := fmt.Sprintf("ord-%06d", rand.IntN(1_000_000))
+		itemCount := 1 + rand.IntN(8)
+		amount := 25 + rand.Float64()*475
+		failStage := -1
+		if queryBool(r, "error", rand.IntN(100) < 12) {
+			failStage = len(demoStages) - 2 + rand.IntN(2)
+		}
+
+		ctx, workflow := t.tracer.Start(ctx, "checkout.workflow",
+			trace.WithAttributes(
+				attribute.String("demo.order.id", orderID),
+				attribute.Int("demo.items.count", itemCount),
+				attribute.Float64("demo.order.amount", amount),
+				attribute.Int("sample.iterations", iterations),
+			),
+		)
+		defer workflow.End()
+
 		started := time.Now()
-		result := cpuWork(iterations)
+		results := make([]demoStageResult, 0, len(demoStages))
+		for index, name := range demoStages {
+			stageCtx, stage := t.tracer.Start(ctx, "checkout."+name)
+			latency := 6 + rand.IntN(30)
+			if queryBool(r, "delay", true) {
+				time.Sleep(time.Duration(latency) * time.Millisecond)
+			}
+			value := cpuWork(max(1, iterations/len(demoStages)))
+			stage.SetAttributes(
+				attribute.Int("demo.stage.index", index+1),
+				attribute.Int("demo.stage.latency_ms", latency),
+				attribute.Int64("demo.stage.result", int64(value)),
+				attribute.String("demo.region", []string{"ap-northeast-1", "us-west-2", "eu-west-1"}[rand.IntN(3)]),
+			)
+			if index == failStage {
+				err := fmt.Errorf("%s rejected order %s", name, orderID)
+				stage.RecordError(err)
+				stage.SetStatus(codes.Error, err.Error())
+				stage.End()
+				workflow.RecordError(err)
+				workflow.SetStatus(codes.Error, err.Error())
+				t.logger.ErrorContext(stageCtx, "checkout stage failed", "stage", name, "order_id", orderID, "error", err)
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return err
+			}
+			t.logger.InfoContext(stageCtx, "checkout stage completed", "stage", name, "latency_ms", latency, "order_id", orderID)
+			stage.End()
+			results = append(results, demoStageResult{Name: name, LatencyMS: latency})
+		}
 		t.logger.InfoContext(ctx, "work completed",
-			"iterations", iterations,
-			"result", result,
+			"order_id", orderID,
+			"items", itemCount,
+			"amount", amount,
 			"elapsed_ms", time.Since(started).Milliseconds(),
 		)
-		// OpenTelemetry manual span and correlated log block ends here. Passing ctx
-		// to InfoContext allows the log exporter to attach this span's identity.
-		_, err := fmt.Fprintf(w, "result=%d\n", result)
-		return err
+		w.Header().Set("Content-Type", "application/json")
+		return json.NewEncoder(w).Encode(map[string]any{
+			"orderId": orderID, "items": itemCount, "amount": amount,
+			"elapsedMs": time.Since(started).Milliseconds(), "stages": results,
+		})
 	})
+}
+
+var demoStages = []string{
+	"authenticate", "load-customer", "catalog-lookup", "reserve-inventory", "calculate-price",
+	"apply-discount", "fraud-check", "authorize-payment", "create-shipment", "send-notification",
+}
+
+type demoStageResult struct {
+	Name      string `json:"name"`
+	LatencyMS int    `json:"latencyMs"`
 }
 
 func (t *telemetry) fail(w http.ResponseWriter, r *http.Request) {
@@ -285,6 +339,18 @@ func queryInt(r *http.Request, name string, fallback int) int {
 		return fallback
 	}
 	return value
+}
+
+func queryBool(r *http.Request, name string, fallback bool) bool {
+	value := r.URL.Query().Get(name)
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.ParseBool(value)
+	if err != nil {
+		return fallback
+	}
+	return parsed
 }
 
 func envOr(name, fallback string) string {

@@ -3,14 +3,14 @@ id: flow:process-python
 type: flow
 title: Python Process Helper
 ---
-`otelviewer process-python` runs a prepared Python project through OpenTelemetry zero-code instrumentation without manual virtual-environment activation.
+`localotelviewer process-python` runs a prepared Python project through OpenTelemetry zero-code instrumentation without manual virtual-environment activation.
 
 ```yaml
 command:
-  shape: otelviewer process-python [--cwd dir] [--venv dir] [--service-name name] [--instrumentation-cache dir] [--offline] -- command args...
+  shape: localotelviewer process-python [--cwd dir] [--venv dir] [--service-name name] [--instrumentation-cache dir] [--offline] -- command args...
   examples:
-    - otelviewer process-python -- python app.py
-    - otelviewer process-python -- python -m myapp
+    - localotelviewer process-python -- python app.py
+    - localotelviewer process-python -- python -m myapp
 prerequisites:
   - project application dependencies are already installed
 runtime_precedence:

@@ -1,6 +1,6 @@
 ARG OTELVIEWER_IMAGE=ghcr.io/shibukawa/localotelviewer:latest
 
-FROM ${OTELVIEWER_IMAGE} AS otelviewer
+FROM ${OTELVIEWER_IMAGE} AS localotelviewer
 
 FROM python:3.13-slim AS build
 ENV VIRTUAL_ENV=/opt/venv
@@ -15,10 +15,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     VIRTUAL_ENV=/opt/venv \
     PATH="/opt/venv/bin:$PATH"
 WORKDIR /app
-COPY --from=otelviewer /localotelviewer ./otelviewer
+COPY --from=localotelviewer /localotelviewer ./localotelviewer
 COPY --from=build /opt/venv /opt/venv
 COPY app.py ./
 
 EXPOSE 8080 19999
-ENTRYPOINT ["./otelviewer", "process-python", "--listen", "0.0.0.0:19999", "--", "python"]
+ENTRYPOINT ["./localotelviewer", "process-python", "--listen", "0.0.0.0:19999", "--", "python"]
 CMD ["app.py"]

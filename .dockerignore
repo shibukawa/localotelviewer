@@ -8,3 +8,6 @@ sampleapps
 localotelviewer
 otelviewer
 main
+dist
+result
+result-*

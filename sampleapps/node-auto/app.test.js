@@ -33,7 +33,15 @@ test('sample routes respond with expected statuses and work result', async () =>
   assert.equal((await fetch(`${baseUrl}/healthz`)).status, 204);
   assert.equal((await fetch(`${baseUrl}/error`)).status, 500);
 
-  const response = await fetch(`${baseUrl}/work?iterations=10`);
+  const response = await fetch(`${baseUrl}/work?iterations=10&error=false`);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { iterations: 10, result: cpuWork(10) });
+  const body = await response.json();
+  assert.equal(body.iterations, 10);
+  assert.equal(body.stages.length, 5);
+  assert.match(body.orderId, /^ord-/);
+
+  const failureResponse = await fetch(`${baseUrl}/work?iterations=10&error=true`);
+  assert.equal(failureResponse.status, 500);
+  const failure = await failureResponse.json();
+  assert.ok(failure.completedStages >= 3);
 });

@@ -19,10 +19,13 @@ import (
 )
 
 const (
-	version              = "0.1.0"
 	defaultServeListen   = "127.0.0.1:4318"
 	defaultProcessListen = "127.0.0.1:19999"
 )
+
+// version is the release identifier. Release builds overwrite it with
+// -ldflags "-X main.version=<version>"; local builds keep the dev default.
+var version = "0.1.0-dev"
 
 func main() {
 	log.SetFlags(0)
@@ -34,7 +37,7 @@ func main() {
 		if errors.As(err, &exitErr) {
 			os.Exit(exitErr.code)
 		}
-		log.Printf("otelviewer: %v", err)
+		log.Printf("localotelviewer: %v", err)
 		os.Exit(1)
 	}
 }
@@ -126,7 +129,7 @@ func process(args []string) error {
 		cmdArgs = cmdArgs[1:]
 	}
 	if len(cmdArgs) == 0 {
-		return errors.New("usage: otelviewer process [flags] -- command [args...]")
+		return errors.New("usage: localotelviewer process [flags] -- command [args...]")
 	}
 
 	cwd := ""
@@ -276,13 +279,13 @@ func openBrowser(url string) {
 
 func usage(w io.Writer) {
 	fmt.Fprintf(w, `Usage:
-  otelviewer serve [--listen %s] [--open]
-  otelviewer process [--listen %s] [--open] [--cwd dir] -- command [args...]
-  otelviewer process-java [flags] -- command [args...]
-  otelviewer process-python [flags] -- command [args...]
-  otelviewer process-node [flags] -- command [args...]
-  otelviewer process-dotnet [flags] -- command [args...]
-  otelviewer download <java-agent|python-instrumentation|node-instrumentation|dotnet-instrumentation> [flags]
+  localotelviewer serve [--listen %s] [--open]
+  localotelviewer process [--listen %s] [--open] [--cwd dir] -- command [args...]
+  localotelviewer process-java [flags] -- command [args...]
+  localotelviewer process-python [flags] -- command [args...]
+  localotelviewer process-node [flags] -- command [args...]
+  localotelviewer process-dotnet [flags] -- command [args...]
+  localotelviewer download <java-agent|python-instrumentation|node-instrumentation|dotnet-instrumentation> [flags]
 
 The process commands inject a local OTLP/HTTP endpoint into the child environment.
 When OTEL_EXPORTER_OTLP_ENDPOINT and OTEL_EXPORTER_OTLP_PROTOCOL are both set,

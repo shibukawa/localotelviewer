@@ -94,7 +94,7 @@ func processJava(args []string) error {
 	if err != nil {
 		return err
 	}
-	cmdArgs, err := commandArgs(fs, "usage: otelviewer process-java [flags] -- command [args...]")
+	cmdArgs, err := commandArgs(fs, "usage: localotelviewer process-java [flags] -- command [args...]")
 	if err != nil {
 		return err
 	}
@@ -111,7 +111,7 @@ func processJava(args []string) error {
 		agent = javaAgentCachePath(version)
 		if _, err := os.Stat(agent); err != nil {
 			if o.offline {
-				return fmt.Errorf("Java agent %s is not cached; run otelviewer download java-agent --version %s", version, version)
+				return fmt.Errorf("Java agent %s is not cached; run localotelviewer download java-agent --version %s", version, version)
 			}
 			if err := downloadJavaAgent(context.Background(), version, agent); err != nil {
 				return err
@@ -137,7 +137,7 @@ func processPython(args []string) error {
 	if err != nil {
 		return err
 	}
-	cmdArgs, err := commandArgs(fs, "usage: otelviewer process-python [flags] -- command [args...]")
+	cmdArgs, err := commandArgs(fs, "usage: localotelviewer process-python [flags] -- command [args...]")
 	if err != nil {
 		return err
 	}
@@ -229,7 +229,7 @@ func processNode(args []string) error {
 	if err != nil {
 		return err
 	}
-	cmdArgs, err := commandArgs(fs, "usage: otelviewer process-node [flags] -- command [args...]")
+	cmdArgs, err := commandArgs(fs, "usage: localotelviewer process-node [flags] -- command [args...]")
 	if err != nil {
 		return err
 	}
@@ -250,7 +250,7 @@ func processNode(args []string) error {
 			root = nodeCacheDir(version)
 			if nodeRegisterPath(filepath.Join(root, "node_modules")) == "" {
 				if o.offline {
-					return fmt.Errorf("Node.js instrumentation is not cached; run otelviewer download node-instrumentation --version %s", version)
+					return fmt.Errorf("Node.js instrumentation is not cached; run localotelviewer download node-instrumentation --version %s", version)
 				}
 				if err := installNodeInstrumentation(root, version); err != nil {
 					return err
@@ -281,7 +281,7 @@ func processDotnet(args []string) error {
 	if err != nil {
 		return err
 	}
-	cmdArgs, err := commandArgs(fs, "usage: otelviewer process-dotnet [flags] -- command [args...]")
+	cmdArgs, err := commandArgs(fs, "usage: localotelviewer process-dotnet [flags] -- command [args...]")
 	if err != nil {
 		return err
 	}
@@ -298,7 +298,7 @@ func processDotnet(args []string) error {
 		home = dotnetCacheDir(version)
 		if !fileExists(filepath.Join(home, "net", "OpenTelemetry.AutoInstrumentation.StartupHook.dll")) {
 			if o.offline {
-				return fmt.Errorf(".NET instrumentation is not cached; run otelviewer download dotnet-instrumentation --version %s", version)
+				return fmt.Errorf(".NET instrumentation is not cached; run localotelviewer download dotnet-instrumentation --version %s", version)
 			}
 			if err := installDotnetInstrumentation(context.Background(), version, home); err != nil {
 				return err
@@ -320,7 +320,7 @@ func processDotnet(args []string) error {
 
 func downloadInstrumentation(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: otelviewer download <java-agent|python-instrumentation|node-instrumentation|dotnet-instrumentation> [flags]")
+		return errors.New("usage: localotelviewer download <java-agent|python-instrumentation|node-instrumentation|dotnet-instrumentation> [flags]")
 	}
 	switch args[0] {
 	case "java-agent":
@@ -385,7 +385,7 @@ func downloadPythonCommand(args []string) error {
 	if detected, err := detectPythonInstrumentations(python); err == nil {
 		packages = append(packages, detected...)
 	} else {
-		fmt.Fprintf(os.Stderr, "otelviewer: could not detect framework instrumentations; downloading core tooling only: %v\n", err)
+		fmt.Fprintf(os.Stderr, "localotelviewer: could not detect framework instrumentations; downloading core tooling only: %v\n", err)
 	}
 	cmdArgs := append([]string{"-m", "pip", "download", "--dest", output}, packages...)
 	cmd := exec.Command(python, cmdArgs...)
@@ -401,7 +401,7 @@ func downloadPythonCommand(args []string) error {
 		"kind": "python-instrumentation", "pythonVersion": pythonVersion,
 		"os": runtime.GOOS, "arch": runtime.GOARCH,
 	}, "", "  ")
-	if err := os.WriteFile(filepath.Join(output, "otelviewer-manifest.json"), append(manifest, '\n'), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(output, "localotelviewer-manifest.json"), append(manifest, '\n'), 0o644); err != nil {
 		return err
 	}
 	abs, _ := filepath.Abs(output)
@@ -459,11 +459,11 @@ func downloadDotnetCommand(args []string) error {
 }
 
 func javaAgentCachePath(version string) string {
-	return filepath.Join(os.TempDir(), "otelviewer", "java", version, "opentelemetry-javaagent.jar")
+	return filepath.Join(os.TempDir(), "localotelviewer", "java", version, "opentelemetry-javaagent.jar")
 }
 func nodeCacheDir(version string) string {
 	target := runtime.GOOS + "-" + runtime.GOARCH + "-node" + nodeMajor(nodeRuntimeVersion())
-	return filepath.Join(os.TempDir(), "otelviewer", "node", strings.ReplaceAll(version, "/", "_"), target)
+	return filepath.Join(os.TempDir(), "localotelviewer", "node", strings.ReplaceAll(version, "/", "_"), target)
 }
 func dotnetCacheDir(version string) string {
 	return dotnetCacheDirFor(version, runtime.GOOS, goArch(), currentLibc())
@@ -474,7 +474,7 @@ func dotnetCacheDirFor(version, targetOS, targetArch, targetLibc string) string 
 	if targetOS == "linux" && targetLibc != "" {
 		target += "-" + targetLibc
 	}
-	return filepath.Join(os.TempDir(), "otelviewer", "dotnet", version, target)
+	return filepath.Join(os.TempDir(), "localotelviewer", "dotnet", version, target)
 }
 
 func downloadJavaAgent(ctx context.Context, version, output string) error {
@@ -556,7 +556,7 @@ func installNodeInstrumentationFor(dir, version, nodeVersion string) error {
 		"kind": "node-instrumentation", "version": resolved, "nodeVersion": strings.TrimPrefix(nodeVersion, "v"),
 		"os": runtime.GOOS, "arch": runtime.GOARCH,
 	}, "", "  ")
-	if err := os.WriteFile(filepath.Join(dir, "otelviewer-manifest.json"), append(manifest, '\n'), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "localotelviewer-manifest.json"), append(manifest, '\n'), 0o644); err != nil {
 		return err
 	}
 	return nil
@@ -606,7 +606,7 @@ func installDotnetInstrumentationFor(ctx context.Context, version, home, targetO
 		"kind": "dotnet-instrumentation", "version": strings.TrimPrefix(version, "v"),
 		"os": targetOS, "arch": normalizeArch(targetArch), "libc": targetLibc,
 	}, "", "  ")
-	if err := os.WriteFile(filepath.Join(home, "otelviewer-manifest.json"), append(manifest, '\n'), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "localotelviewer-manifest.json"), append(manifest, '\n'), 0o644); err != nil {
 		return err
 	}
 	return nil
@@ -797,7 +797,7 @@ func installPythonInstrumentation(python, wheelhouse string, offline bool) error
 	if wheelhouse != "" {
 		args = append(args, "--no-index", "--find-links", wheelhouse)
 	} else if offline {
-		return errors.New("Python instrumentation is missing; use --instrumentation <wheel-cache> or run otelviewer download python-instrumentation")
+		return errors.New("Python instrumentation is missing; use --instrumentation <wheel-cache> or run localotelviewer download python-instrumentation")
 	}
 	args = append(args, "opentelemetry-distro", "opentelemetry-exporter-otlp-proto-http")
 	cmd := exec.Command(python, args...)
@@ -819,7 +819,7 @@ func installPythonInstrumentation(python, wheelhouse string, offline bool) error
 }
 
 func detectPythonInstrumentations(python string) ([]string, error) {
-	tmp, err := os.MkdirTemp("", "otelviewer-python-bootstrap-")
+	tmp, err := os.MkdirTemp("", "localotelviewer-python-bootstrap-")
 	if err != nil {
 		return nil, err
 	}

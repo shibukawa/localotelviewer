@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @MicronautTest(environments = "test")
 class WorkServiceTest {
@@ -18,5 +19,10 @@ class WorkServiceTest {
         assertEquals(10, result.iterations());
         assertTrue(result.result() > 0);
         assertTrue(result.elapsedMillis() >= 0);
+    }
+
+    @Test
+    void canForceALateWorkflowFailure() {
+        assertThrows(IllegalStateException.class, () -> workService.run(10, true));
     }
 }

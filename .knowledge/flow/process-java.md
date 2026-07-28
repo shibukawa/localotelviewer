@@ -3,11 +3,11 @@ id: flow:process-java
 type: flow
 title: Java Process Helper
 ---
-`otelviewer process-java` runs a previously built JVM application with local OTLP export and zero-code Java agent activation.
+`localotelviewer process-java` runs a previously built JVM application with local OTLP export and zero-code Java agent activation.
 
 ```yaml
 command:
-  shape: otelviewer process-java [--cwd dir] [--service-name name] [--agent path] [--agent-version version] -- command args...
+  shape: localotelviewer process-java [--cwd dir] [--service-name name] [--agent path] [--agent-version version] -- command args...
   accepted_launchers:
     - java
     - gradle or ./gradlew
@@ -38,9 +38,9 @@ constraints:
   - a cache miss may require network access; a cache hit must run offline
   - do not use this helper for native images because a Java agent requires a JVM
 examples:
-  - otelviewer process-java -- java -jar build/app.jar
-  - otelviewer process-java -- ./gradlew run
-  - otelviewer process-java -- ./mvnw exec:java
+  - localotelviewer process-java -- java -jar build/app.jar
+  - localotelviewer process-java -- ./gradlew run
+  - localotelviewer process-java -- ./mvnw exec:java
 related:
   - flow:process-wrapper
   - flow:download-java-agent

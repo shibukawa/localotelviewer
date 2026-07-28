@@ -4,11 +4,55 @@
 
 ローカル開発向けの小さな一時利用型OpenTelemetryビューアーです。OTLP/HTTPレシーバー、上限付きインメモリストレージ、プロセスラッパー、ブラウザUIを一つのGoバイナリに収録しています。
 
-## ビルドと実行
+> [!WARNING]
+> `localotelviewer`はローカル開発およびデモ専用です。永続ストレージ、高可用性、本番向け認証、運用サポートは備えていません。本番環境では、用途に適した各種マネージド可観測性サービスを利用してください。やむを得ず自前運用する場合は、認証、暗号化、保持期間、バックアップ、スケーリング、アクセス制御、監視・障害対応を適切に構成したOpenTelemetry Collectorとテレメトリバックエンドを使用してください。
+
+## インストール
+
+### Homebrew（macOS）
 
 ```sh
-go build -o otelviewer .
-./otelviewer process --open -- your-command
+brew install shibukawa/tap/localotelviewer
+```
+
+Homebrewにはビルド済みバイナリをCaskとして配布しており、CaskのインストールはmacOSのみ対応です。Linuxでは、Nix、`go install`、コンテナイメージ、リリースアーカイブのいずれかを利用してください。
+
+### Nix
+
+flakes（`nix-command` と `flakes` の experimental features）を有効にしておく必要があります。
+
+```sh
+nix run github:shibukawa/localotelviewer -- process --open -- your-command
+```
+
+プロファイルにインストールする場合：
+
+```sh
+nix profile install github:shibukawa/localotelviewer
+```
+
+### Go
+
+```sh
+go install github.com/shibukawa/localotelviewer@latest
+```
+
+### ソースからビルド
+
+Web UIのビルド成果物はリポジトリにコミットされているため、Goツールチェインだけでビルドできます。
+
+```sh
+go build -o localotelviewer .
+```
+
+### リリースアーカイブ
+
+macOS、Linux、Windowsの`amd64`/`arm64`向けビルド済みアーカイブを、`checksums.txt`とともに各[リリース](https://github.com/shibukawa/localotelviewer/releases)に添付しています。
+
+## 実行
+
+```sh
+localotelviewer process --open -- your-command
 ```
 
 ラッパーは子プロセスに次の環境変数を設定します。
@@ -18,18 +62,18 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:19999
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 ```
 
-`otelviewer process*` コマンド自身にこの2変数が両方とも定義されている場合、ラッパーは外部コレクターへの明示的な設定とみなします。値を維持したまま、ローカルの収集ポートとWeb UIを起動せず、計装した子プロセスだけを実行します。
+`localotelviewer process*` コマンド自身にこの2変数が両方とも定義されている場合、ラッパーは外部コレクターへの明示的な設定とみなします。値を維持したまま、ローカルの収集ポートとWeb UIを起動せず、計装した子プロセスだけを実行します。
 
 ```sh
 OTEL_EXPORTER_OTLP_ENDPOINT=https://collector.example \
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
-./otelviewer process-java -- java -jar build/app.jar
+localotelviewer process-java -- java -jar build/app.jar
 ```
 
 レシーバーを単独で起動する場合：
 
 ```sh
-./otelviewer serve --listen 127.0.0.1:4318 --open
+localotelviewer serve --listen 127.0.0.1:4318 --open
 ```
 
 同じアドレスでUIを配信し、`/v1/traces`、`/v1/logs`、`/v1/metrics` に対するOTLP/HTTP protobufまたはJSONを受信します。テレメトリーはメモリ内だけに保持され、終了時に破棄されます。
@@ -41,6 +85,34 @@ OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
 ```sh
 docker run --rm -p 4318:4318 ghcr.io/shibukawa/localotelviewer:latest
 ```
+
+アプリケーションイメージへ`localotelviewer`を組み込む場合は、公開イメージを名前付きステージとして参照し、アプリケーションの最終ランタイムステージへ`/localotelviewer`だけをコピーします。Pythonアプリケーションの場合：
+
+```dockerfile
+ARG OTELVIEWER_IMAGE=ghcr.io/shibukawa/localotelviewer:latest
+
+FROM ${OTELVIEWER_IMAGE} AS localotelviewer
+
+FROM python:3.13-slim AS application
+WORKDIR /app
+COPY requirements.txt app.py ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY --from=localotelviewer /localotelviewer ./localotelviewer
+
+EXPOSE 8080 19999
+ENTRYPOINT ["./localotelviewer", "process", "--listen", "0.0.0.0:19999", "--"]
+CMD ["python", "app.py"]
+```
+
+アプリケーションとビューアーの両方のポートを公開して、ビルド・起動します。
+
+```sh
+docker build -t my-app-with-localotelviewer .
+docker run --rm -p 8080:8080 -p 19999:19999 my-app-with-localotelviewer
+```
+
+アプリケーションは`http://localhost:8080`、ビューアーは`http://localhost:19999`で開きます。Go、Node.js、Java、.NETでは、最終ランタイムステージ、コピーするアプリケーションファイル、`CMD`を置き換えてください。ゼロコード自動計装を使う場合は`process`の代わりに`process-python`、`process-node`、`process-java`、`process-dotnet`を使用します。完全な例は`sampleapps/`以下にあります。
 
 イメージはnon-rootユーザーで`serve --listen 0.0.0.0:4318`を起動します。Goバイナリは`CGO_ENABLED=0`、`-trimpath`、`-ldflags="-s -w"`でビルドし、`upx --lzma`で圧縮してdistroless実行イメージへ配置します。同じイメージをローカルでビルドする場合：
 
@@ -55,10 +127,10 @@ distrolessイメージは単独レシーバー用途です。シェルや`proces
 専用ラッパーはゼロコード計装を有効化し、バージョン別の一時キャッシュを再利用します。アプリケーション本体のビルドや依存パッケージのインストールは行いません。
 
 ```sh
-./otelviewer process-java -- java -jar build/app.jar
-./otelviewer process-python -- python app.py
-./otelviewer process-node -- node app.js
-./otelviewer process-dotnet -- dotnet build/app.dll
+localotelviewer process-java -- java -jar build/app.jar
+localotelviewer process-python -- python app.py
+localotelviewer process-node -- node app.js
+localotelviewer process-dotnet -- dotnet build/app.dll
 ```
 
 必要に応じて `--cwd`、`--service-name`、`--offline` を指定します。JavaはGradle/Maven、Pythonは `VIRTUAL_ENV`、`.venv`、`venv`、`uv.lock`、Node.jsは `package.json`、.NETはプロジェクトファイルから設定を探索します。キャッシュがない場合はランタイム計装だけをダウンロードします。
@@ -66,14 +138,26 @@ distrolessイメージは単独レシーバー用途です。シェルや`proces
 外部へ通信できない環境では、別の環境で計装を取得して出力ファイルまたはディレクトリをコピーします。
 
 ```sh
-./otelviewer download java-agent --output opentelemetry-javaagent.jar
-./otelviewer download python-instrumentation --venv .venv --output otel-python-wheels
-./otelviewer download node-instrumentation --output otel-node
-./otelviewer download dotnet-instrumentation --output otel-dotnet
+localotelviewer download java-agent --output opentelemetry-javaagent.jar
+localotelviewer download python-instrumentation --venv .venv --output otel-python-wheels
+localotelviewer download node-instrumentation --output otel-node
+localotelviewer download dotnet-instrumentation --output otel-dotnet
 ```
 
 コピーした成果物を `--agent`、`--instrumentation-cache`、`--instrumentation` のいずれかで指定し、`--offline` を追加します。
 別のコンテナ向け.NETバンドルを準備する場合は `download dotnet-instrumentation --os linux --arch arm64 --libc musl --output otel-dotnet-linux` を使用します。`download node-instrumentation --node-version`は対象Node.jsバージョンをmanifestへ記録します。
+
+### Goのコンパイル時自動計装
+
+Goでは`localotelviewer`独自の言語別ヘルパーは必要ありません。[OpenTelemetry Go Compile-Time Instrumentation v1](https://opentelemetry.io/blog/2026/go-compile-time-instrumentation-v1/)を使うと、ソースコードを変更せず、ランタイムAgentも追加せずに、ビルド時にアプリケーション、依存ライブラリ、標準ライブラリへ計装を組み込めます。ビルドラッパーの`otelc`をインストールしてアプリケーションをビルドし、生成したバイナリを汎用の`process`コマンドで起動します。
+
+```sh
+go install go.opentelemetry.io/otelc/tool/cmd/otelc@latest
+otelc go build -o myapp .
+localotelviewer process --open -- ./myapp
+```
+
+実行時のローカルOTLP/HTTPエクスポーター設定は`localotelviewer`が、ビルド時の計装は`otelc`が担当します。v1が対応するライブラリは`net/http`、`database/sql`、gRPC、Redis、Goランタイムメトリクスなどに限られるため、ゼロコード計装を前提にする前に[最新の対応ライブラリ一覧](https://opentelemetry.io/docs/zero-code/go/compile-time/supported-libraries/)を確認してください。カスタムスパンやドメイン固有のテレメトリーには、手動計装を併用できます。
 
 ### Web UIの開発
 
@@ -87,10 +171,10 @@ go generate
 
 ## サンプルアプリケーション
 
-以下のコマンドはリポジトリのルートディレクトリで実行してください。先に `otelviewer` をビルドしておきます。
+以下のコマンドはリポジトリのルートディレクトリで実行してください。先に `localotelviewer` をビルドしておきます。
 
 ```sh
-go build -o otelviewer .
+go build -o localotelviewer .
 ```
 
 前述の外部コレクター設定がない場合、`process` コマンドはデフォルトでビューアーを `127.0.0.1:19999` で起動し、子プロセスの `OTEL_EXPORTER_OTLP_*` 環境変数を自動設定します。`--open` を付けるとブラウザも開きます。空きポートを自動選択したい場合は `--listen 127.0.0.1:0` を指定します。サンプルを終了するには `Ctrl-C` を入力してください。
@@ -100,7 +184,7 @@ go build -o otelviewer .
 Go 1.25以降を用意し、次のコマンドで起動します。
 
 ```sh
-./otelviewer process --open -- go run ./sampleapps/goapp
+localotelviewer process --open -- go run ./sampleapps/goapp
 ```
 
 アプリケーションは `http://localhost:8080` で待ち受けます。別のターミナルからリクエストを送り、トレース、ログ、メトリクスを生成します。
@@ -111,10 +195,12 @@ curl 'http://localhost:8080/work?iterations=500000'
 curl http://localhost:8080/error
 ```
 
+`/work`は、約10個の子スパン、ランダムな遅延と値、ときどき発生する下流エラーを含むデモ向けのcheckoutトレースを生成します。必ず成功させる場合は`error=false`、エラーを強制する場合は`error=true`を指定します。
+
 ポートを変更する場合は、ラッパーの前に `SAMPLE_ADDR` を指定します。
 
 ```sh
-SAMPLE_ADDR=:8081 ./otelviewer process -- go run ./sampleapps/goapp
+SAMPLE_ADDR=:8081 localotelviewer process -- go run ./sampleapps/goapp
 ```
 
 Goのpprof画面は `http://localhost:8080/debug/pprof/` で確認できます。
@@ -134,7 +220,7 @@ cd ../..
 PythonヘルパーでFlaskアプリケーションを起動します。`.venv`とゼロコード計装ランチャーは自動検出されます。アプリケーションコード自身にはOpenTelemetry SDKの初期化や計装処理を含めていません。
 
 ```sh
-./otelviewer process-python --cwd sampleapps/python --open -- python app.py
+localotelviewer process-python --cwd sampleapps/python --open -- python app.py
 ```
 
 `http://localhost:8080` で待ち受けます。Goサンプルと同じ `/`、`/work`、`/error` へのリクエストで、自動計装されたトレース、ログ、メトリクスを生成できます。
@@ -144,7 +230,7 @@ PythonヘルパーでFlaskアプリケーションを起動します。`.venv`�
 Node.js 18以降を用意します。依存関係を持たない標準HTTPサーバーで、アプリケーションコードにOpenTelemetryの処理は含まれていません。
 
 ```sh
-./otelviewer process-node --open --cwd sampleapps/node-auto -- node app.js
+localotelviewer process-node --open --cwd sampleapps/node-auto -- node app.js
 ```
 
 初回起動時にゼロコード計装パッケージを隔離された一時キャッシュへダウンロードします。アプリケーションは `http://localhost:8080` で待ち受けます。前述の `/`、`/work`、`/error` へのリクエストでテレメトリーを生成できます。
@@ -155,7 +241,7 @@ Node.js 18以降を用意します。依存関係を持たない標準HTTPサー
 
 ```sh
 dotnet build sampleapps/dotnet-auto/dotnet-auto-sample.csproj
-./otelviewer process-dotnet --open --cwd sampleapps/dotnet-auto -- \
+localotelviewer process-dotnet --open --cwd sampleapps/dotnet-auto -- \
   dotnet bin/Debug/net8.0/dotnet-auto-sample.dll
 ```
 
@@ -167,7 +253,7 @@ dotnet build sampleapps/dotnet-auto/dotnet-auto-sample.csproj
 
 ```sh
 ./sampleapps/java-auto/build.sh
-./otelviewer process-java --cwd sampleapps/java-auto --open -- \
+localotelviewer process-java --cwd sampleapps/java-auto --open -- \
   java --add-modules jdk.httpserver -jar build/java-auto-sample.jar
 ```
 
@@ -178,7 +264,7 @@ dotnet build sampleapps/dotnet-auto/dotnet-auto-sample.csproj
 Java 21以降を用意します。Gradle本体のインストールは不要で、同梱のGradle Wrapperを使用します。
 
 ```sh
-./otelviewer process --cwd sampleapps/java --open -- ./gradlew run
+localotelviewer process --cwd sampleapps/java --open -- ./gradlew run
 ```
 
 Javaアプリケーションも `http://localhost:8080` で待ち受けます。別のターミナルからテレメトリーを生成します。
@@ -198,7 +284,7 @@ GraalVM JDKと `native-image` を用意し、Native Imageを先にビルドし�
 cd sampleapps/java
 ./gradlew nativeCompile
 cd ../..
-./otelviewer process --cwd sampleapps/java --open -- \
+localotelviewer process --cwd sampleapps/java --open -- \
   build/native/nativeCompile/micronaut-otel-sample
 ```
 

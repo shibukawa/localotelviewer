@@ -3,11 +3,11 @@ id: flow:standalone-collector
 type: flow
 title: Standalone Collector Flow
 ---
-`otelviewer serve` runs a local OTLP receiver and browser UI so applications can point exporters at it directly.
+`localotelviewer serve` runs a local OTLP receiver and browser UI so applications can point exporters at it directly.
 
 ```yaml
 command:
-  shape: otelviewer serve
+  shape: localotelviewer serve
   flags:
     - --listen
     - --otlp-grpc

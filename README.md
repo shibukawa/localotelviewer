@@ -4,11 +4,55 @@
 
 A small, ephemeral OpenTelemetry viewer for local development. It is a single Go binary with an OTLP/HTTP receiver, bounded in-memory storage, a process wrapper, and an embedded browser UI.
 
-## Build and run
+> [!WARNING]
+> `localotelviewer` is for local development and demonstrations only. It has no durable storage, high availability, production-grade authentication, or operational support. For production, use an appropriate managed observability service. If self-hosting is unavoidable, operate an OpenTelemetry Collector and telemetry backend with proper authentication, encryption, retention, backup, scaling, access controls, and on-call support.
+
+## Install
+
+### Homebrew (macOS)
 
 ```sh
-go build -o otelviewer .
-./otelviewer process --open -- your-command
+brew install shibukawa/tap/localotelviewer
+```
+
+Homebrew ships the prebuilt binary as a cask, and Homebrew installs casks on macOS only. On Linux, use Nix, `go install`, the container image, or a release archive.
+
+### Nix
+
+Requires flakes (`nix-command` and `flakes` experimental features).
+
+```sh
+nix run github:shibukawa/localotelviewer -- process --open -- your-command
+```
+
+To install it into a profile instead:
+
+```sh
+nix profile install github:shibukawa/localotelviewer
+```
+
+### Go
+
+```sh
+go install github.com/shibukawa/localotelviewer@latest
+```
+
+### Build from source
+
+The web UI build output is committed, so a checkout builds with the Go toolchain alone:
+
+```sh
+go build -o localotelviewer .
+```
+
+### Release archive
+
+Prebuilt archives for macOS, Linux, and Windows on `amd64` and `arm64` are attached to every [release](https://github.com/shibukawa/localotelviewer/releases) along with `checksums.txt`.
+
+## Run
+
+```sh
+localotelviewer process --open -- your-command
 ```
 
 The wrapper sets these variables for the child process:
@@ -18,18 +62,18 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:19999
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 ```
 
-If both variables are already defined for the `otelviewer process*` command, the wrapper treats them as an explicit external collector configuration. It preserves their values, starts neither the local collection port nor the Web UI, and only runs the instrumented child process:
+If both variables are already defined for the `localotelviewer process*` command, the wrapper treats them as an explicit external collector configuration. It preserves their values, starts neither the local collection port nor the Web UI, and only runs the instrumented child process:
 
 ```sh
 OTEL_EXPORTER_OTLP_ENDPOINT=https://collector.example \
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
-./otelviewer process-java -- java -jar build/app.jar
+localotelviewer process-java -- java -jar build/app.jar
 ```
 
 To run the receiver independently:
 
 ```sh
-./otelviewer serve --listen 127.0.0.1:4318 --open
+localotelviewer serve --listen 127.0.0.1:4318 --open
 ```
 
 The same address serves the UI and accepts OTLP/HTTP protobuf or JSON at `/v1/traces`, `/v1/logs`, and `/v1/metrics`. Telemetry is kept only in memory and discarded on exit.
@@ -41,6 +85,34 @@ Pushes to `main` and version tags build `linux/amd64` and `linux/arm64` images a
 ```sh
 docker run --rm -p 4318:4318 ghcr.io/shibukawa/localotelviewer:latest
 ```
+
+To include `localotelviewer` in an application image, use the published image as a named stage and copy only `/localotelviewer` into the application's final runtime stage. For example, a Python application can use:
+
+```dockerfile
+ARG OTELVIEWER_IMAGE=ghcr.io/shibukawa/localotelviewer:latest
+
+FROM ${OTELVIEWER_IMAGE} AS localotelviewer
+
+FROM python:3.13-slim AS application
+WORKDIR /app
+COPY requirements.txt app.py ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY --from=localotelviewer /localotelviewer ./localotelviewer
+
+EXPOSE 8080 19999
+ENTRYPOINT ["./localotelviewer", "process", "--listen", "0.0.0.0:19999", "--"]
+CMD ["python", "app.py"]
+```
+
+Build and run the application image, publishing both the application port and the viewer port:
+
+```sh
+docker build -t my-app-with-localotelviewer .
+docker run --rm -p 8080:8080 -p 19999:19999 my-app-with-localotelviewer
+```
+
+Open the application at `http://localhost:8080` and the viewer at `http://localhost:19999`. Replace the runtime stage, copied application files, and `CMD` for Go, Node.js, Java, or .NET. Use `process-python`, `process-node`, `process-java`, or `process-dotnet` instead of `process` when zero-code automatic instrumentation is required; complete examples are available under `sampleapps/`.
 
 The image starts `serve --listen 0.0.0.0:4318` as a non-root user. The Go binary is built with `CGO_ENABLED=0`, `-trimpath`, and `-ldflags="-s -w"`, compressed with `upx --lzma`, and placed in a distroless runtime image. To build the same image locally:
 
@@ -55,10 +127,10 @@ The distroless image is intended for the standalone receiver. It does not includ
 The specialized wrappers activate zero-code instrumentation and reuse a versioned temporary cache. They do not build the application or install its application dependencies.
 
 ```sh
-./otelviewer process-java -- java -jar build/app.jar
-./otelviewer process-python -- python app.py
-./otelviewer process-node -- node app.js
-./otelviewer process-dotnet -- dotnet build/app.dll
+localotelviewer process-java -- java -jar build/app.jar
+localotelviewer process-python -- python app.py
+localotelviewer process-node -- node app.js
+localotelviewer process-dotnet -- dotnet build/app.dll
 ```
 
 Use `--cwd`, `--service-name`, and `--offline` as needed. Java discovers Gradle or Maven project names, Python discovers `VIRTUAL_ENV`, `.venv`, `venv`, or `uv.lock`, Node.js reads `package.json`, and .NET reads a project file. On a cache miss the wrapper downloads only the runtime instrumentation.
@@ -66,14 +138,26 @@ Use `--cwd`, `--service-name`, and `--offline` as needed. Java discovers Gradle 
 For an environment without outbound network access, prepare instrumentation elsewhere and copy the output directory or file into it:
 
 ```sh
-./otelviewer download java-agent --output opentelemetry-javaagent.jar
-./otelviewer download python-instrumentation --venv .venv --output otel-python-wheels
-./otelviewer download node-instrumentation --output otel-node
-./otelviewer download dotnet-instrumentation --output otel-dotnet
+localotelviewer download java-agent --output opentelemetry-javaagent.jar
+localotelviewer download python-instrumentation --venv .venv --output otel-python-wheels
+localotelviewer download node-instrumentation --output otel-node
+localotelviewer download dotnet-instrumentation --output otel-dotnet
 ```
 
 Pass the copied artifact with `--agent`, `--instrumentation-cache`, or `--instrumentation` and add `--offline`.
 Use `download dotnet-instrumentation --os linux --arch arm64 --libc musl --output otel-dotnet-linux` when preparing a bundle for a different container target; `download node-instrumentation --node-version` records the target Node.js version in its manifest.
+
+### Go compile-time instrumentation
+
+Go does not need a `localotelviewer`-specific language helper. [OpenTelemetry Go Compile-Time Instrumentation v1](https://opentelemetry.io/blog/2026/go-compile-time-instrumentation-v1/) can inject instrumentation into an application, its dependencies, and the standard library while the application is built, without source-code changes or a runtime agent. Install its `otelc` build wrapper, build the application, and run the resulting binary through the generic `process` command:
+
+```sh
+go install go.opentelemetry.io/otelc/tool/cmd/otelc@latest
+otelc go build -o myapp .
+localotelviewer process --open -- ./myapp
+```
+
+`localotelviewer` supplies the local OTLP/HTTP exporter settings at runtime, while `otelc` supplies the instrumentation at build time. The v1 release covers a focused set of libraries including `net/http`, `database/sql`, gRPC, and Redis, plus Go runtime metrics; check the [current supported-library list](https://opentelemetry.io/docs/zero-code/go/compile-time/supported-libraries/) before relying on zero-code coverage. Manual instrumentation can be combined with it for custom spans and domain-specific telemetry.
 
 ### Web UI development
 
@@ -87,10 +171,10 @@ go generate
 
 ## Sample applications
 
-Run the commands below from the repository root. Build `otelviewer` first:
+Run the commands below from the repository root. Build `localotelviewer` first:
 
 ```sh
-go build -o otelviewer .
+go build -o localotelviewer .
 ```
 
 Unless an explicit external collector is configured as described above, the `process` command starts the viewer on `127.0.0.1:19999` by default and automatically configures the child process's `OTEL_EXPORTER_OTLP_*` environment variables. Add `--open` to open the viewer in a browser. Use `--listen 127.0.0.1:0` to choose an available port instead. Press `Ctrl-C` to stop a sample.
@@ -100,7 +184,7 @@ Unless an explicit external collector is configured as described above, the `pro
 Install Go 1.25 or later, then run:
 
 ```sh
-./otelviewer process --open -- go run ./sampleapps/goapp
+localotelviewer process --open -- go run ./sampleapps/goapp
 ```
 
 The application listens on `http://localhost:8080`. Send requests from another terminal to generate traces, logs, and metrics:
@@ -111,10 +195,12 @@ curl 'http://localhost:8080/work?iterations=500000'
 curl http://localhost:8080/error
 ```
 
+The `/work` endpoint produces a demo-friendly checkout trace with roughly ten child spans, randomized latency and values, and an occasional downstream error. Use `error=false` to force success or `error=true` to force an error.
+
 Set `SAMPLE_ADDR` before the wrapper command to use a different port:
 
 ```sh
-SAMPLE_ADDR=:8081 ./otelviewer process -- go run ./sampleapps/goapp
+SAMPLE_ADDR=:8081 localotelviewer process -- go run ./sampleapps/goapp
 ```
 
 Go pprof is available at `http://localhost:8080/debug/pprof/`.
@@ -134,7 +220,7 @@ cd ../..
 Run the Flask application through the Python helper. It finds `.venv` and activates the zero-code launcher; the application itself contains no OpenTelemetry SDK or instrumentation code.
 
 ```sh
-./otelviewer process-python --cwd sampleapps/python --open -- python app.py
+localotelviewer process-python --cwd sampleapps/python --open -- python app.py
 ```
 
 It listens on `http://localhost:8080`; use the same `/`, `/work`, and `/error` requests shown for the Go sample to generate automatically instrumented traces, logs, and metrics.
@@ -144,7 +230,7 @@ It listens on `http://localhost:8080`; use the same `/`, `/work`, and `/error` r
 Install Node.js 18 or later. The dependency-free sample uses the built-in HTTP server and contains no OpenTelemetry code.
 
 ```sh
-./otelviewer process-node --open --cwd sampleapps/node-auto -- node app.js
+localotelviewer process-node --open --cwd sampleapps/node-auto -- node app.js
 ```
 
 The first run downloads the zero-code instrumentation packages into an isolated temporary cache. The application listens on `http://localhost:8080`; use the same `/`, `/work`, and `/error` requests shown above.
@@ -155,7 +241,7 @@ Install the .NET 8 SDK and build the sample before launching its framework-depen
 
 ```sh
 dotnet build sampleapps/dotnet-auto/dotnet-auto-sample.csproj
-./otelviewer process-dotnet --open --cwd sampleapps/dotnet-auto -- \
+localotelviewer process-dotnet --open --cwd sampleapps/dotnet-auto -- \
   dotnet bin/Debug/net8.0/dotnet-auto-sample.dll
 ```
 
@@ -167,7 +253,7 @@ This dependency-free JDK HTTP server is instrumented entirely by the OpenTelemet
 
 ```sh
 ./sampleapps/java-auto/build.sh
-./otelviewer process-java --cwd sampleapps/java-auto --open -- \
+localotelviewer process-java --cwd sampleapps/java-auto --open -- \
   java --add-modules jdk.httpserver -jar build/java-auto-sample.jar
 ```
 
@@ -178,7 +264,7 @@ The first run downloads and caches the agent. The application listens on `http:/
 Install Java 21 or later. A separate Gradle installation is not required because the sample includes the Gradle Wrapper.
 
 ```sh
-./otelviewer process --cwd sampleapps/java --open -- ./gradlew run
+localotelviewer process --cwd sampleapps/java --open -- ./gradlew run
 ```
 
 The Java application also listens on `http://localhost:8080`. Generate telemetry from another terminal:
@@ -198,7 +284,7 @@ Install a GraalVM JDK with `native-image` and build the image before launching i
 cd sampleapps/java
 ./gradlew nativeCompile
 cd ../..
-./otelviewer process --cwd sampleapps/java --open -- \
+localotelviewer process --cwd sampleapps/java --open -- \
   build/native/nativeCompile/micronaut-otel-sample
 ```
 

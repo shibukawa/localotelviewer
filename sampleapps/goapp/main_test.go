@@ -36,6 +36,13 @@ func TestCPUWork(t *testing.T) {
 	}
 }
 
+func TestQueryBool(t *testing.T) {
+	req := httptest.NewRequest("GET", "/work?error=false", nil)
+	if queryBool(req, "error", true) {
+		t.Fatal("queryBool(error=false) = true")
+	}
+}
+
 func TestTelemetryExportsAllOTLPSignals(t *testing.T) {
 	var mu sync.Mutex
 	received := make(map[string]int)
@@ -58,12 +65,19 @@ func TestTelemetryExportsAllOTLPSignals(t *testing.T) {
 		t.Fatalf("newTelemetry: %v", err)
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/work?iterations=10", nil)
+	req := httptest.NewRequest(http.MethodGet, "/work?iterations=10&delay=false&error=false", nil)
 	recorder := httptest.NewRecorder()
 	wrapped := otelhttp.NewHandler(http.HandlerFunc(tel.work), "test-work")
 	wrapped.ServeHTTP(recorder, req)
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("work status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+
+	failureRequest := httptest.NewRequest(http.MethodGet, "/work?iterations=10&delay=false&error=true", nil)
+	failureRecorder := httptest.NewRecorder()
+	wrapped.ServeHTTP(failureRecorder, failureRequest)
+	if failureRecorder.Code != http.StatusInternalServerError {
+		t.Fatalf("forced failure status = %d, want %d", failureRecorder.Code, http.StatusInternalServerError)
 	}
 
 	time.Sleep(150 * time.Millisecond)

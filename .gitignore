@@ -6,6 +6,9 @@ sampleapps/goapp/goapp.exe
 /otelviewer.exe
 /localotelviewer
 /localotelviewer.exe
+/dist/
+/result
+/result-*
 /webui/node_modules/
 /webui/*.tsbuildinfo
 sampleapps/goapp/goapp

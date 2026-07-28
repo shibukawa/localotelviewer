@@ -3,11 +3,11 @@ id: flow:process-node
 type: flow
 title: Node.js Process Helper
 ---
-`otelviewer process-node` runs a prepared Node.js application with the OpenTelemetry zero-code registration module preloaded.
+`localotelviewer process-node` runs a prepared Node.js application with the OpenTelemetry zero-code registration module preloaded.
 
 ```yaml
 command:
-  shape: otelviewer process-node [--cwd dir] [--service-name name] [--instrumentation path] [--instrumentation-version version] -- command args...
+  shape: localotelviewer process-node [--cwd dir] [--service-name name] [--instrumentation path] [--instrumentation-version version] -- command args...
   accepted_launchers:
     - node
     - npm or npx
@@ -33,8 +33,8 @@ constraints:
   - a cache miss may require network access; --instrumentation must run offline
   - browser JavaScript instrumentation remains outside process-node scope
 examples:
-  - otelviewer process-node -- node app.js
-  - otelviewer process-node -- npm start
+  - localotelviewer process-node -- node app.js
+  - localotelviewer process-node -- npm start
 related:
   - flow:process-wrapper
   - flow:download-node-instrumentation

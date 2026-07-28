@@ -1,0 +1,42 @@
+name: Nix
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: nix-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      # Fails with the expected value when go.mod or go.sum changed without a
+      # matching vendorHash update in nix/package.nix.
+      - name: Build package
+        run: nix build .#localotelviewer --print-build-logs
+
+      - name: Verify installed binary
+        run: ./result/bin/localotelviewer version
+
+      - name: Check flake outputs
+        run: nix flake check --print-build-logs

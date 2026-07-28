@@ -2,7 +2,7 @@
   "name": "node-auto-sample",
   "version": "1.0.0",
   "private": true,
-  "description": "Dependency-free Node.js application for otelviewer automatic instrumentation",
+  "description": "Dependency-free Node.js application for localotelviewer automatic instrumentation",
   "scripts": {
     "start": "node app.js",
     "test": "node --test"
