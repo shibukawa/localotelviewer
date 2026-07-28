@@ -292,4 +292,8 @@ localotelviewer process --cwd sampleapps/java --open -- \
 
 ## ライセンス
 
-Copyright (C) 2026 渋川よしき。本ソフトウェアは[GNU Affero General Public License v3.0 only](LICENSE)（`AGPL-3.0-only`）で提供します。
+Copyright (C) 2026 渋川よしき。本ソフトウェアは、
+[GNU Affero General Public License v3.0 only](LICENSE-AGPL-3.0)または
+[Apache License 2.0](LICENSE-APACHE-2.0)のいずれかを選択して利用できる
+デュアルライセンス（`AGPL-3.0-only OR Apache-2.0`）で提供します。
+詳細は[LICENSE](LICENSE)を参照してください。

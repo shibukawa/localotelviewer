@@ -40,7 +40,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 
 FROM gcr.io/distroless/static-debian12:nonroot
 
-LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only OR Apache-2.0"
 
 COPY --from=build --chown=nonroot:nonroot /out/localotelviewer /localotelviewer
 

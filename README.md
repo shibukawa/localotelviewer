@@ -292,4 +292,7 @@ See the [Go sample README](sampleapps/goapp/README.md), [Python sample README](s
 
 ## License
 
-Copyright (C) 2026 渋川よしき. Licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`).
+Copyright (C) 2026 渋川よしき. Dual-licensed under your choice of the
+[GNU Affero General Public License v3.0 only](LICENSE-AGPL-3.0) or the
+[Apache License 2.0](LICENSE-APACHE-2.0)
+(`AGPL-3.0-only OR Apache-2.0`). See [LICENSE](LICENSE) for details.

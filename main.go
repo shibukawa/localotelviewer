@@ -25,7 +25,7 @@ const (
 
 // version is the release identifier. Release builds overwrite it with
 // -ldflags "-X main.version=<version>"; local builds keep the dev default.
-var version = "0.1.0-dev"
+var version = "1.0.0-dev"
 
 func main() {
 	log.SetFlags(0)

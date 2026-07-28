@@ -9,7 +9,7 @@
     { self, nixpkgs }:
     let
       # Mirrors the latest release tag. Bump together with the git tag.
-      version = "0.1.0";
+      version = "1.0.0";
 
       systems = [
         "aarch64-darwin"

@@ -49,7 +49,10 @@ buildGoModule {
   meta = {
     description = "Ephemeral local OpenTelemetry viewer with OTLP receiver and embedded web UI";
     homepage = "https://github.com/shibukawa/localotelviewer";
-    license = lib.licenses.agpl3Only;
+    license = [
+      lib.licenses.agpl3Only
+      lib.licenses.asl20
+    ];
     mainProgram = "localotelviewer";
     platforms = lib.platforms.unix;
   };

@@ -42,6 +42,8 @@ archives:
           - zip
     files:
       - LICENSE
+      - LICENSE-AGPL-3.0
+      - LICENSE-APACHE-2.0
       - README.md
       - README.ja.md
 
