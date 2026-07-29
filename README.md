@@ -78,6 +78,47 @@ localotelviewer serve --listen 127.0.0.1:4318 --open
 
 The same address serves the UI and accepts OTLP/HTTP protobuf or JSON at `/v1/traces`, `/v1/logs`, and `/v1/metrics`. Telemetry is kept only in memory and discarded on exit.
 
+### Embed in a Go program
+
+The public `viewer` package starts the receiver and snapshot API in-process
+without linking the standard Web UI into the application. Pass `127.0.0.1:0`
+to select an available loopback port:
+
+```go
+server, err := viewer.New("127.0.0.1:0", 10_000)
+if err != nil {
+	return err
+}
+defer server.Shutdown(context.Background())
+
+fmt.Println(server.URL())
+stopMonitoring := server.MonitorProcess(child.Process.Pid)
+defer stopMonitoring()
+```
+
+Import it as `github.com/shibukawa/localotelviewer/viewer`. Keep the returned
+server alive for as long as telemetry should be accepted. To serve a custom UI
+from the same address, pass `viewer.WithWebHandler(handler)` to `viewer.New`.
+The handler receives paths not reserved for OTLP or `/api/snapshot`.
+
+To use an existing HTTP server instead of opening another listener, mount a
+listener-independent handler:
+
+```go
+otelHandler := viewer.NewHandler(
+	10_000,
+	viewer.WithWebHandler(customUI),
+)
+
+mux.Handle("/observability/", http.StripPrefix("/observability", otelHandler))
+stopMonitoring := otelHandler.MonitorProcess(child.Process.Pid)
+defer stopMonitoring()
+```
+
+Use `/observability` as the OTLP base endpoint in this example; the handler
+itself receives `/v1/traces`, `/v1/logs`, `/v1/metrics`, and `/api/snapshot`
+after `StripPrefix`.
+
 ### Container image
 
 Pushes to `main` and version tags build `linux/amd64` and `linux/arm64` images and publish them to `ghcr.io/shibukawa/localotelviewer`. Pull requests build the image without publishing it.
@@ -161,7 +202,32 @@ localotelviewer process --open -- ./myapp
 
 ### Web UI development
 
-The viewer UI is implemented with React, TypeScript, and Vite under `webui/`. Its production build is written to `internal/viewer/web/` and embedded in the Go binary. Generate the production assets from the repository root:
+The viewer UI is implemented with React, TypeScript, and Vite under `webui/`. Its production build is written to `internal/viewer/web/` and embedded only by the CLI's `package main`; importing the public Go package does not include these assets. Generate the production assets from the repository root:
+
+The router-independent `OtelViewer` component can also be integrated into
+another React application:
+
+```tsx
+import { OtelViewer } from "./OtelViewer";
+import "./style.css";
+
+export function TelemetryPane() {
+  return (
+    <OtelViewer
+      apiEndpoint="http://127.0.0.1:4318"
+      initialView="activity"
+      pollIntervalMs={2_000}
+      theme="dark"
+    />
+  );
+}
+```
+
+`apiEndpoint` is the viewer server's base URL; the component reads
+`/api/snapshot` from it. Use a same-origin proxy or explicitly configure CORS
+when the React application and viewer server have different origins.
+Pass `theme="dark"` or `theme="light"` to follow a parent application's theme;
+`onThemeChange` receives requests from the viewer's theme toggle.
 
 ```sh
 go generate

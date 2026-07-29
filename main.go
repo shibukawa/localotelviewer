@@ -14,8 +14,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"github.com/shibukawa/localotelviewer/internal/viewer"
 )
 
 const (
@@ -103,7 +101,7 @@ func serve(args []string) error {
 	if fs.NArg() != 0 {
 		return fmt.Errorf("serve does not accept positional arguments")
 	}
-	s, err := viewer.New(o.listen, o.max)
+	s, err := newViewerServer(o.listen, o.max)
 	if err != nil {
 		return err
 	}
@@ -149,7 +147,7 @@ func executeProcess(o options, cwd string, cmdArgs, extraEnv []string) error {
 		return executeChild(cwd, cmdArgs, mergeEnv(baseEnv, extraEnv...), nil)
 	}
 
-	s, err := viewer.New(o.listen, o.max)
+	s, err := newViewerServer(o.listen, o.max)
 	if err != nil {
 		return err
 	}

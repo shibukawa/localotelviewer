@@ -2,8 +2,8 @@ package viewer
 
 import (
 	"bytes"
-	"context"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	collectortrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
@@ -14,11 +14,9 @@ import (
 )
 
 func TestTraceIngest(t *testing.T) {
-	s, err := New("127.0.0.1:0", 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Shutdown(context.Background())
+	handler := NewHandler(10, nil)
+	server := httptest.NewServer(handler)
+	defer server.Close()
 	req := &collectortrace.ExportTraceServiceRequest{
 		ResourceSpans: []*tracepb.ResourceSpans{{
 			Resource: &resourcepb.Resource{},
@@ -31,7 +29,7 @@ func TestTraceIngest(t *testing.T) {
 		}},
 	}
 	body, _ := proto.Marshal(req)
-	res, err := http.Post(s.URL()+"/v1/traces", "application/x-protobuf", bytes.NewReader(body))
+	res, err := http.Post(server.URL+"/v1/traces", "application/x-protobuf", bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +37,7 @@ func TestTraceIngest(t *testing.T) {
 	if res.StatusCode != 200 {
 		t.Fatalf("status %d", res.StatusCode)
 	}
-	if got := s.store.Snapshot(); len(got.Traces) != 1 || got.Traces[0].Name != "hello" {
+	if got := handler.store.Snapshot(); len(got.Traces) != 1 || got.Traces[0].Name != "hello" {
 		t.Fatalf("unexpected snapshot: %#v", got)
 	}
 }

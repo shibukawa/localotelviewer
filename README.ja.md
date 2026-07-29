@@ -78,6 +78,47 @@ localotelviewer serve --listen 127.0.0.1:4318 --open
 
 同じアドレスでUIを配信し、`/v1/traces`、`/v1/logs`、`/v1/metrics` に対するOTLP/HTTP protobufまたはJSONを受信します。テレメトリーはメモリ内だけに保持され、終了時に破棄されます。
 
+### Goプログラムへの組み込み
+
+公開`viewer`パッケージを使うと、標準Web UIをアプリケーションへリンクせずに、
+レシーバーとスナップショットAPIを同一プロセス内で起動できます。
+`127.0.0.1:0`を指定すると、利用可能なループバックポートを自動選択します。
+
+```go
+server, err := viewer.New("127.0.0.1:0", 10_000)
+if err != nil {
+	return err
+}
+defer server.Shutdown(context.Background())
+
+fmt.Println(server.URL())
+stopMonitoring := server.MonitorProcess(child.Process.Pid)
+defer stopMonitoring()
+```
+
+`github.com/shibukawa/localotelviewer/viewer`としてインポートします。テレメトリーを
+受け付ける間は、返されたサーバーを終了せず保持してください。自前UIを同じアドレスで
+配信する場合は、`viewer.New`へ`viewer.WithWebHandler(handler)`を渡します。この
+ハンドラはOTLPと`/api/snapshot`が使用しないパスを受け取ります。
+
+新しいlistenerを開かず既存HTTPサーバーを使う場合は、listenerを持たないハンドラを
+マウントします。
+
+```go
+otelHandler := viewer.NewHandler(
+	10_000,
+	viewer.WithWebHandler(customUI),
+)
+
+mux.Handle("/observability/", http.StripPrefix("/observability", otelHandler))
+stopMonitoring := otelHandler.MonitorProcess(child.Process.Pid)
+defer stopMonitoring()
+```
+
+この例では`/observability`をOTLPのベースエンドポイントとして指定します。
+`StripPrefix`後のハンドラは`/v1/traces`、`/v1/logs`、`/v1/metrics`、
+`/api/snapshot`を受け取ります。
+
 ### コンテナイメージ
 
 `main`およびバージョンタグへのpush時に、`linux/amd64`と`linux/arm64`のイメージをビルドして`ghcr.io/shibukawa/localotelviewer`へ公開します。Pull Requestでは公開せず、イメージのビルドだけを検証します。
@@ -161,7 +202,32 @@ localotelviewer process --open -- ./myapp
 
 ### Web UIの開発
 
-ビューアーUIは `webui/` 以下にあるReact、TypeScript、Viteで実装されています。本番ビルドは `internal/viewer/web/` に出力され、Goバイナリへ埋め込まれます。リポジトリのルートから本番アセットを生成します。
+ビューアーUIは `webui/` 以下にあるReact、TypeScript、Viteで実装されています。本番ビルドは `internal/viewer/web/` に出力され、CLIの`package main`だけがGoバイナリへ埋め込みます。公開Goパッケージをインポートしても、このアセットは含まれません。リポジトリのルートから本番アセットを生成します。
+
+Routerに依存しない`OtelViewer`コンポーネントは、別のReactアプリケーションにも
+組み込めます。
+
+```tsx
+import { OtelViewer } from "./OtelViewer";
+import "./style.css";
+
+export function TelemetryPane() {
+  return (
+    <OtelViewer
+      apiEndpoint="http://127.0.0.1:4318"
+      initialView="activity"
+      pollIntervalMs={2_000}
+      theme="dark"
+    />
+  );
+}
+```
+
+`apiEndpoint`にはビューアーサーバーのベースURLを指定し、コンポーネントはその
+`/api/snapshot`を取得します。Reactアプリケーションとビューアーサーバーの
+オリジンが異なる場合は、同一オリジンのプロキシを使うかCORSを明示的に設定してください。
+親アプリケーションのテーマに合わせる場合は`theme="dark"`または`theme="light"`を
+渡します。ビューアーのテーマ切り替え操作は`onThemeChange`で受け取れます。
 
 ```sh
 go generate

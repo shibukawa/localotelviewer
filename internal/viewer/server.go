@@ -2,12 +2,8 @@ package viewer
 
 import (
 	"context"
-	"embed"
 	"encoding/json"
-	"fmt"
 	"io"
-	"io/fs"
-	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -20,38 +16,32 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-//go:embed web/*
-var web embed.FS
-
-type Server struct {
-	listener net.Listener
-	http     *http.Server
-	store    *Store
+type Handler struct {
+	http  http.Handler
+	store *Store
 }
 
-func New(address string, max int) (*Server, error) {
-	ln, err := net.Listen("tcp", address)
-	if err != nil {
-		return nil, fmt.Errorf("listen %s: %w", address, err)
-	}
-	s := &Server{listener: ln, store: NewStore(max)}
+func NewHandler(max int, webHandler http.Handler) *Handler {
+	h := &Handler{store: NewStore(max)}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/v1/traces", s.ingestTraces)
-	mux.HandleFunc("/v1/logs", s.ingestLogs)
-	mux.HandleFunc("/v1/metrics", s.ingestMetrics)
-	mux.HandleFunc("/api/snapshot", s.snapshot)
-	root, _ := fs.Sub(web, "web")
-	mux.Handle("/", http.FileServer(http.FS(root)))
-	s.http = &http.Server{Handler: security(mux)}
-	go s.http.Serve(ln)
-	return s, nil
+	mux.HandleFunc("/v1/traces", h.ingestTraces)
+	mux.HandleFunc("/v1/logs", h.ingestLogs)
+	mux.HandleFunc("/v1/metrics", h.ingestMetrics)
+	mux.HandleFunc("/api/snapshot", h.snapshot)
+	if webHandler != nil {
+		mux.Handle("/", webHandler)
+	}
+	h.http = security(mux)
+	return h
 }
-func (s *Server) URL() string                        { return "http://" + s.listener.Addr().String() }
-func (s *Server) Shutdown(ctx context.Context) error { return s.http.Shutdown(ctx) }
+
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.http.ServeHTTP(w, r)
+}
 
 // MonitorProcess samples lightweight health indicators until the returned stop
 // function is called. Metrics unavailable on a platform are simply omitted.
-func (s *Server) MonitorProcess(pid int) func() {
+func (h *Handler) MonitorProcess(pid int) func() {
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
 		proc, err := processutil.NewProcess(int32(pid))
@@ -64,7 +54,7 @@ func (s *Server) MonitorProcess(pid int) func() {
 		for {
 			select {
 			case <-ctx.Done():
-				s.store.SetProcessHealth(nil)
+				h.store.SetProcessHealth(nil)
 				return
 			case <-ticker.C:
 				health := &ProcessHealth{PID: int32(pid), SampledAt: time.Now()}
@@ -80,7 +70,7 @@ func (s *Server) MonitorProcess(pid int) func() {
 					health.ReadBytes = ioCounters.ReadBytes
 					health.WrittenBytes = ioCounters.WriteBytes
 				}
-				s.store.SetProcessHealth(health)
+				h.store.SetProcessHealth(health)
 			}
 		}
 	}()
@@ -113,7 +103,7 @@ func protobuf(w http.ResponseWriter, m proto.Message) {
 	w.Header().Set("Content-Type", "application/x-protobuf")
 	w.Write(body)
 }
-func (s *Server) ingestTraces(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) ingestTraces(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
 		http.Error(w, "POST required", 405)
 		return
@@ -123,10 +113,10 @@ func (s *Server) ingestTraces(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid OTLP payload: "+err.Error(), 400)
 		return
 	}
-	s.store.AddTraces(req.ResourceSpans)
+	h.store.AddTraces(req.ResourceSpans)
 	protobuf(w, &collectortrace.ExportTraceServiceResponse{})
 }
-func (s *Server) ingestLogs(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) ingestLogs(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
 		http.Error(w, "POST required", 405)
 		return
@@ -136,10 +126,10 @@ func (s *Server) ingestLogs(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid OTLP payload: "+err.Error(), 400)
 		return
 	}
-	s.store.AddLogs(req.ResourceLogs)
+	h.store.AddLogs(req.ResourceLogs)
 	protobuf(w, &collectorlog.ExportLogsServiceResponse{})
 }
-func (s *Server) ingestMetrics(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) ingestMetrics(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
 		http.Error(w, "POST required", 405)
 		return
@@ -149,10 +139,10 @@ func (s *Server) ingestMetrics(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid OTLP payload: "+err.Error(), 400)
 		return
 	}
-	s.store.AddMetrics(req.ResourceMetrics)
+	h.store.AddMetrics(req.ResourceMetrics)
 	protobuf(w, &collectormetric.ExportMetricsServiceResponse{})
 }
-func (s *Server) snapshot(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) snapshot(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(s.store.Snapshot())
+	_ = json.NewEncoder(w).Encode(h.store.Snapshot())
 }
