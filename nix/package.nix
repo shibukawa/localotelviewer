@@ -8,7 +8,7 @@ buildGoModule {
   pname = "localotelviewer";
   inherit version;
 
-  # The web UI build output under internal/viewer/web is committed, so this
+  # The web UI build output under viewer/webui/web is committed, so this
   # builds offline without Node.js. Never add a `go generate` step here.
   src = lib.cleanSourceWith {
     src = ../.;

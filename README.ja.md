@@ -97,9 +97,25 @@ defer stopMonitoring()
 ```
 
 `github.com/shibukawa/localotelviewer/viewer`としてインポートします。テレメトリーを
-受け付ける間は、返されたサーバーを終了せず保持してください。自前UIを同じアドレスで
+受け付ける間は、返されたサーバーを終了せず保持してください。UIを同じアドレスで
 配信する場合は、`viewer.New`へ`viewer.WithWebHandler(handler)`を渡します。この
 ハンドラはOTLPと`/api/snapshot`が使用しないパスを受け取ります。
+
+標準UIは`github.com/shibukawa/localotelviewer/viewer/webui`から利用できます。
+組み込む側でコンポーネントをビルドする必要はありません。
+
+```go
+server, err := viewer.New("127.0.0.1:4318", 10_000, viewer.WithWebHandler(webui.Handler()))
+```
+
+アセットを別パッケージにしているのは意図的です。`viewer`だけをインポートしても
+静的ファイルはリンクされず、`viewer/webui`のインポートがアセットを取り込む明示的な
+選択になります。自前でラップする場合は`webui.FS()`が同じツリーを返します。
+
+このビルドはコンポーネントを既定値で描画します。UIとレシーバーが同じアドレスを
+共有している限りはこれで正しく動作します。プロパティを上書きしたい場合、特に
+レシーバーが独自のアドレスを持ち`otlpEndpoint`を指定したい場合は、後述のように
+コンポーネントを自前でビルドしてください。
 
 新しいlistenerを開かず既存HTTPサーバーを使う場合は、listenerを持たないハンドラを
 マウントします。
@@ -107,7 +123,7 @@ defer stopMonitoring()
 ```go
 otelHandler := viewer.NewHandler(
 	10_000,
-	viewer.WithWebHandler(customUI),
+	viewer.WithWebHandler(webui.Handler()),
 )
 
 mux.Handle("/observability/", http.StripPrefix("/observability", otelHandler))
@@ -117,7 +133,20 @@ defer stopMonitoring()
 
 この例では`/observability`をOTLPのベースエンドポイントとして指定します。
 `StripPrefix`後のハンドラは`/v1/traces`、`/v1/logs`、`/v1/metrics`、
-`/api/snapshot`を受け取ります。
+`/api/snapshot`を受け取ります。UIはプレフィックスに自力で追従します。アセットを
+相対パスで参照し、スナップショットAPIを配信されたドキュメントからの相対で解決する
+ため、ホスト側でパスを列挙したり書き換えたりする必要はありません。
+
+1つのハンドラは複数のアドレスにマウントでき、ストアは共有されます。レシーバーは
+専用ポートを保ちつつ、UIだけをコンソール上に置く構成が可能です。
+
+```go
+go (&http.Server{Handler: otelHandler}).Serve(receiverListener)
+mux.Handle("/telemetry/", http.StripPrefix("/telemetry", otelHandler))
+```
+
+このように両者を分離した場合は、後述の`otlpEndpoint`プロパティで表示するアドレスを
+指定してください。指定しない場合、UIは自身のアドレスを表示します。
 
 ### コンテナイメージ
 
@@ -202,7 +231,7 @@ localotelviewer process --open -- ./myapp
 
 ### Web UIの開発
 
-ビューアーUIは `webui/` 以下にあるReact、TypeScript、Viteで実装されています。本番ビルドは `internal/viewer/web/` に出力され、CLIの`package main`だけがGoバイナリへ埋め込みます。公開Goパッケージをインポートしても、このアセットは含まれません。リポジトリのルートから本番アセットを生成します。
+ビューアーUIは `webui/` 以下にあるReact、TypeScript、Viteで実装されています。本番ビルドは `viewer/webui/web/` に出力され、`viewer/webui`パッケージがGoバイナリへ埋め込みます。`viewer`だけをインポートした場合、このアセットは含まれません。ビルドは相対`base`を使うため、生成される`index.html`は`./assets/…`を参照し、任意のパスプレフィックス配下で動作します。リポジトリのルートから本番アセットを生成します。
 
 Routerに依存しない`OtelViewer`コンポーネントは、別のReactアプリケーションにも
 組み込めます。
@@ -214,7 +243,7 @@ import "./style.css";
 export function TelemetryPane() {
   return (
     <OtelViewer
-      apiEndpoint="http://127.0.0.1:4318"
+      otlpEndpoint="http://127.0.0.1:4318"
       initialView="activity"
       pollIntervalMs={2_000}
       theme="dark"
@@ -223,9 +252,18 @@ export function TelemetryPane() {
 }
 ```
 
-`apiEndpoint`にはビューアーサーバーのベースURLを指定し、コンポーネントはその
-`/api/snapshot`を取得します。Reactアプリケーションとビューアーサーバーの
-オリジンが異なる場合は、同一オリジンのプロキシを使うかCORSを明示的に設定してください。
+コンポーネントが扱うアドレスは2種類あり、それぞれ別のプロパティです。
+
+- `apiBase`はスナップショットAPIの位置です。既定値は現在のドキュメントのディレクトリ
+  なので、`/telemetry/`で配信されたビューアーは`/telemetry/api/snapshot`を読み、
+  ルートで配信された場合は従来どおりに動作します。APIが本当に別ホストにある場合だけ
+  指定し、そのときは同一オリジンのプロキシを使うかCORSを明示的に設定してください。
+- `otlpEndpoint`は画面に表示・コピーされる、エクスポーター設定用のアドレスです。
+  既定値は`apiBase`で、レシーバーとUIが同じlistenerを共有している間はこれが正しい
+  値になります。レシーバーが独自のアドレスを持つ場合に指定すると、UI自身のアドレスを
+  エクスポート先として案内してしまう事態を避けられます。
+
+`apiEndpoint`は`apiBase`の非推奨エイリアスとして引き続き受け付けます。
 親アプリケーションのテーマに合わせる場合は`theme="dark"`または`theme="light"`を
 渡します。ビューアーのテーマ切り替え操作は`onThemeChange`で受け取れます。
 

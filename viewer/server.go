@@ -1,9 +1,15 @@
 // Package viewer provides an embeddable local OpenTelemetry receiver and API.
 //
 // A Server receives OTLP/HTTP telemetry and exposes snapshots for a viewer UI.
-// A caller may optionally mount its own Web UI on the same address. It is
-// intended for local development and demonstrations, not as a production
-// telemetry backend.
+// A caller may optionally mount a Web UI on the same address, either its own or
+// the standard one from the viewer/webui subpackage. It is intended for local
+// development and demonstrations, not as a production telemetry backend.
+//
+// A Handler can be mounted under a path prefix, and the same handler can be
+// mounted at several addresses to share one store:
+//
+//	go (&http.Server{Handler: handler}).Serve(receiverListener)
+//	mux.Handle("/telemetry/", http.StripPrefix("/telemetry", handler))
 package viewer
 
 import (
@@ -23,7 +29,8 @@ type options struct {
 }
 
 // WithWebHandler serves handler for paths not used by the OTLP receiver or
-// snapshot API. Static UI assets are not included in this package.
+// snapshot API. Static UI assets are not linked by this package; pass
+// webui.Handler from viewer/webui to serve the standard UI.
 func WithWebHandler(handler http.Handler) Option {
 	return func(options *options) {
 		options.webHandler = handler
@@ -72,7 +79,7 @@ type Server struct {
 // an available port. A max value less than one uses the default limit.
 //
 // By default only the OTLP and snapshot API routes are served. Use
-// WithWebHandler to mount a custom UI without bundling this project's UI.
+// WithWebHandler to mount the standard UI from viewer/webui or a custom one.
 func New(address string, max int, serverOptions ...Option) (*Server, error) {
 	handler := NewHandler(max, serverOptions...)
 	listener, err := net.Listen("tcp", address)

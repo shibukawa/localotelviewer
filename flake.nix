@@ -9,7 +9,7 @@
     { self, nixpkgs }:
     let
       # Mirrors the latest release tag. Bump together with the git tag.
-      version = "1.0.0";
+      version = "1.0.2";
 
       systems = [
         "aarch64-darwin"
@@ -52,7 +52,7 @@
             pkgs.go
             pkgs.gopls
             pkgs.gotools
-            # The web UI is prebuilt into internal/viewer/web; these are only
+            # The web UI is prebuilt into viewer/webui/web; these are only
             # needed when regenerating it with `go generate`.
             pkgs.nodejs
             # Matches the compression step used by the container image.

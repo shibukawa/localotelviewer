@@ -15,7 +15,7 @@ versioning:
 build_flags:
   cgo: CGO_ENABLED=0
   flags: -trimpath -ldflags "-s -w -X main.version=<version>"
-  generate: never run go generate during release; internal/viewer/web is committed
+  generate: never run go generate during release; viewer/webui/web is committed
 platform_matrix:
   required: [darwin/arm64, darwin/amd64, linux/amd64, linux/arm64]
   additional: [windows/amd64, windows/arm64]

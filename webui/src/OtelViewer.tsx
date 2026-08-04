@@ -11,8 +11,19 @@ const titles: Record<OtelViewerView, [string, string]> = {
 };
 
 export interface OtelViewerProps {
-  /** Base URL of the viewer server. Defaults to the current origin. */
+  /**
+   * Base URL of the snapshot API. Defaults to the directory of the current
+   * document, so a viewer served under a path prefix reads the API from the
+   * same prefix. Set it explicitly when the API lives on another host.
+   */
+  apiBase?: string;
+  /** Deprecated alias for {@link OtelViewerProps.apiBase}. */
   apiEndpoint?: string;
+  /**
+   * OTLP/HTTP endpoint shown and copied for exporter configuration. Defaults
+   * to `apiBase`. Set it when the receiver has an address of its own.
+   */
+  otlpEndpoint?: string;
   /** Initial tab. Navigation remains internal and does not change the URL. */
   initialView?: OtelViewerView;
   /** Snapshot refresh interval in milliseconds. */
@@ -26,13 +37,17 @@ export interface OtelViewerProps {
 }
 
 export function OtelViewer({
-  apiEndpoint = currentOrigin(),
+  apiBase,
+  apiEndpoint,
+  otlpEndpoint,
   initialView = "overview",
   pollIntervalMs = 2000,
   className = "",
   theme: controlledTheme,
   onThemeChange,
 }: OtelViewerProps) {
+  const base = apiBase ?? apiEndpoint ?? defaultApiBase();
+  const endpoint = otlpEndpoint ?? base.trim().replace(/\/+$/, "");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [view, setView] = useState<OtelViewerView>(initialView);
   const [service, setService] = useState("");
@@ -45,13 +60,13 @@ export function OtelViewer({
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch(endpointURL(apiEndpoint, "/api/snapshot"), { cache: "no-store" });
+      const response = await fetch(apiURL(base, "api/snapshot"), { cache: "no-store" });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       setSnapshot(await response.json() as Snapshot);
       setUpdated(new Date());
       setOnline(true);
     } catch { setOnline(false); }
-  }, [apiEndpoint]);
+  }, [base]);
 
   useEffect(() => {
     void refresh();
@@ -81,10 +96,10 @@ export function OtelViewer({
     <main><aside><nav>{(["overview", "activity", "metrics"] as OtelViewerView[]).map(item =>
       <button key={item} className={view === item ? "active" : ""} onClick={() => setView(item)}><span>{item === "activity" ? "Log / Trace" : item[0].toUpperCase() + item.slice(1)}</span>
         {item !== "overview" && <b>{item === "activity" ? counts.traces.length + counts.logs.filter(log => !log.TraceID).length : counts.metrics.length}</b>}</button>)}</nav>
-      <section className="endpoint"><label>OTLP/HTTP endpoint</label><code>{apiEndpoint}</code><button onClick={() => void navigator.clipboard.writeText(apiEndpoint)}>Copy endpoint</button></section></aside>
+      <section className="endpoint"><label>OTLP/HTTP endpoint</label><code>{endpoint}</code><button onClick={() => void navigator.clipboard.writeText(endpoint)}>Copy endpoint</button></section></aside>
       <section className={`content ${view === "activity" ? "activity-content" : ""}`}>{view === "activity" ? <div className="toolbar activity-toolbar"><h1>{titles[view][0]}</h1><div className="filter compact"><span>⌕</span><input autoFocus aria-label="Filter logs and traces" placeholder="Filter…" value={query} onChange={e => setQuery(e.target.value)} />{query && <button onClick={() => setQuery("")} aria-label="Clear filter">×</button>}</div><ServiceSelect value={service} services={snapshot?.services ?? []} onChange={setService} /></div> : <div className="toolbar"><div><h1>{titles[view][0]}</h1><p>{titles[view][1]}</p></div><ServiceSelect value={service} services={snapshot?.services ?? []} onChange={setService} /></div>}
-        {!data ? <Empty title="Loading telemetry…" message="" endpoint={apiEndpoint} /> : view === "overview" ? <Overview data={data} /> : view === "activity" ?
-          <ActivityView traces={data.traces} logs={data.logs} correlationLogs={snapshot?.logs ?? data.logs} query={query} selectedTraceID={selectedTraceID} onSelectTrace={setSelectedTraceID} /> : <Metrics metrics={data.metrics} endpoint={apiEndpoint} />}</section></main>
+        {!data ? <Empty title="Loading telemetry…" message="" endpoint={endpoint} /> : view === "overview" ? <Overview data={data} /> : view === "activity" ?
+          <ActivityView traces={data.traces} logs={data.logs} correlationLogs={snapshot?.logs ?? data.logs} query={query} selectedTraceID={selectedTraceID} onSelectTrace={setSelectedTraceID} /> : <Metrics metrics={data.metrics} endpoint={endpoint} />}</section></main>
   </div>;
 }
 
@@ -223,8 +238,14 @@ function MetricStatistics({ metric }: { metric: Metric }) { const value = metric
 function MetricChart({ metrics }: { metrics: Metric[] }) { const values = metrics.map(metricNumber).filter((value): value is number => value != null); if (!values.length) return <div className="chart-empty">Structured value · {formatValue(metrics[metrics.length - 1].Value)}</div>; const min = Math.min(...values), max = Math.max(...values), spread = Math.max(max - min, Math.abs(max) * .05, 1); const points = values.map((value, i) => `${values.length === 1 ? 50 : i / (values.length - 1) * 100},${92 - (value - min) / spread * 76}`).join(" "); return <div className="chart"><div className="chart-value">{formatValue(metrics[metrics.length - 1].Value)}</div><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Metric time series"><polyline points={points} fill="none" vectorEffect="non-scaling-stroke" /></svg><span>{formatValue(min)}</span><span>{formatValue(max)}</span></div>; }
 function metricNumber(metric: Metric) { return typeof metric.Value === "number" ? metric.Value : null; }
 function Empty({ title, message, endpoint }: { title: string; message: string; endpoint: string }) { return <div className="panel empty"><strong>{title}</strong>{message}<br /><br /><code>OTEL_EXPORTER_OTLP_ENDPOINT={endpoint}</code></div>; }
-function endpointURL(endpoint: string, path: string) { return `${endpoint.trim().replace(/\/+$/, "")}${path}`; }
-function currentOrigin() { return typeof window === "undefined" ? "" : window.location.origin; }
+// The API is addressed relative to the document, not to the origin, so the
+// viewer follows whatever prefix its host mounts it under.
+function defaultApiBase() { return typeof document === "undefined" ? "" : new URL(".", document.baseURI).href; }
+function apiURL(base: string, path: string) {
+  const root = base.trim().replace(/\/*$/, "/");
+  try { return new URL(path, typeof document === "undefined" ? root : new URL(root, document.baseURI)).href; }
+  catch { return root + path; }
+}
 function storedTheme(): OtelViewerTheme { return typeof window !== "undefined" && window.localStorage.getItem("otelviewer-theme") === "light" ? "light" : "dark"; }
 function formatTime(value: string) { return value && value !== "0001-01-01T00:00:00Z" ? new Date(value).toLocaleTimeString() : "—"; }
 function formatValue(value: unknown) { return typeof value === "number" ? new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(value) : typeof value === "object" ? JSON.stringify(value) : String(value ?? ""); }

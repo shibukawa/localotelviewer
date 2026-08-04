@@ -4,7 +4,7 @@ project_name: localotelviewer
 
 before:
   hooks:
-    # The web UI build output under internal/viewer/web is committed, so the
+    # The web UI build output under viewer/webui/web is committed, so the
     # release must never run `go generate` (it would require Node.js and npm).
     - go mod download
     - go test ./...

@@ -30,6 +30,8 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
 COPY *.go ./
 COPY internal ./internal
+# viewer/webui carries the committed web UI build, so no Node.js step is needed.
+COPY viewer ./viewer
 
 RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg/mod \

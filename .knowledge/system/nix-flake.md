@@ -32,7 +32,7 @@ outputs:
     purpose: webui development and container parity; not used by the package build
 constraints:
   - id: no_network_in_build
-    statement: the build must not run npm, vite, or go generate; internal/viewer/web is committed
+    statement: the build must not run npm, vite, or go generate; viewer/webui/web is committed
   - id: vendor_hash_maintenance
     statement: vendorHash must be refreshed whenever go.mod or go.sum changes
   - id: ci_guard

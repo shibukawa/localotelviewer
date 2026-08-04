@@ -97,9 +97,26 @@ defer stopMonitoring()
 ```
 
 Import it as `github.com/shibukawa/localotelviewer/viewer`. Keep the returned
-server alive for as long as telemetry should be accepted. To serve a custom UI
-from the same address, pass `viewer.WithWebHandler(handler)` to `viewer.New`.
-The handler receives paths not reserved for OTLP or `/api/snapshot`.
+server alive for as long as telemetry should be accepted. To serve a UI from the
+same address, pass `viewer.WithWebHandler(handler)` to `viewer.New`. The handler
+receives paths not reserved for OTLP or `/api/snapshot`.
+
+The standard UI is available from
+`github.com/shibukawa/localotelviewer/viewer/webui`, so an embedding
+application does not have to build the component itself:
+
+```go
+server, err := viewer.New("127.0.0.1:4318", 10_000, viewer.WithWebHandler(webui.Handler()))
+```
+
+The assets are a separate package on purpose: importing `viewer` alone links no
+static files, and importing `viewer/webui` is the explicit choice to take them.
+`webui.FS()` exposes the same tree for an application that prefers to wrap it.
+
+This build renders the component with its defaults, which is correct wherever
+the UI and the receiver share an address. An application that needs to override
+a prop — `otlpEndpoint` in particular, when the receiver has an address of its
+own — builds the component itself as described below.
 
 To use an existing HTTP server instead of opening another listener, mount a
 listener-independent handler:
@@ -107,7 +124,7 @@ listener-independent handler:
 ```go
 otelHandler := viewer.NewHandler(
 	10_000,
-	viewer.WithWebHandler(customUI),
+	viewer.WithWebHandler(webui.Handler()),
 )
 
 mux.Handle("/observability/", http.StripPrefix("/observability", otelHandler))
@@ -117,7 +134,20 @@ defer stopMonitoring()
 
 Use `/observability` as the OTLP base endpoint in this example; the handler
 itself receives `/v1/traces`, `/v1/logs`, `/v1/metrics`, and `/api/snapshot`
-after `StripPrefix`.
+after `StripPrefix`. The UI follows the prefix on its own: it references its
+assets relatively and resolves the snapshot API against the served document, so
+no path has to be named or rewritten by the host.
+
+One handler may be mounted at several addresses, which share its store. That
+lets the receiver keep a port of its own while the UI lives on a console:
+
+```go
+go (&http.Server{Handler: otelHandler}).Serve(receiverListener)
+mux.Handle("/telemetry/", http.StripPrefix("/telemetry", otelHandler))
+```
+
+When the two are separated this way, tell the UI which address to display with
+the `otlpEndpoint` prop described below; otherwise it names its own.
 
 ### Container image
 
@@ -202,7 +232,7 @@ localotelviewer process --open -- ./myapp
 
 ### Web UI development
 
-The viewer UI is implemented with React, TypeScript, and Vite under `webui/`. Its production build is written to `internal/viewer/web/` and embedded only by the CLI's `package main`; importing the public Go package does not include these assets. Generate the production assets from the repository root:
+The viewer UI is implemented with React, TypeScript, and Vite under `webui/`. Its production build is written to `viewer/webui/web/` and embedded by the `viewer/webui` package; importing `viewer` alone does not include these assets. The build uses a relative `base`, so the emitted `index.html` references `./assets/…` and works under any path prefix. Generate the production assets from the repository root:
 
 The router-independent `OtelViewer` component can also be integrated into
 another React application:
@@ -214,7 +244,7 @@ import "./style.css";
 export function TelemetryPane() {
   return (
     <OtelViewer
-      apiEndpoint="http://127.0.0.1:4318"
+      otlpEndpoint="http://127.0.0.1:4318"
       initialView="activity"
       pollIntervalMs={2_000}
       theme="dark"
@@ -223,9 +253,19 @@ export function TelemetryPane() {
 }
 ```
 
-`apiEndpoint` is the viewer server's base URL; the component reads
-`/api/snapshot` from it. Use a same-origin proxy or explicitly configure CORS
-when the React application and viewer server have different origins.
+The component addresses two things, and they are separate props:
+
+- `apiBase` is where the snapshot API is. It defaults to the directory of the
+  current document, so a viewer served at `/telemetry/` reads
+  `/telemetry/api/snapshot` and one served at the root behaves as before. Set it
+  only when the API is genuinely on another host, and then use a same-origin
+  proxy or explicitly configure CORS.
+- `otlpEndpoint` is the address displayed and copied for exporter
+  configuration. It defaults to `apiBase`, which is correct while the receiver
+  and the UI share one listener. Set it when the receiver has an address of its
+  own, so the page does not tell the developer to export to the UI.
+
+`apiEndpoint` remains accepted as a deprecated alias for `apiBase`.
 Pass `theme="dark"` or `theme="light"` to follow a parent application's theme;
 `onThemeChange` receives requests from the viewer's theme toggle.
 

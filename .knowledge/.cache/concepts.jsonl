@@ -1,6 +1,7 @@
 {"category": "interface", "id": "api:otlp-ingest", "path": ".knowledge/api/otlp-ingest.md", "role": "primary", "title": "OTLP Ingest API", "type": "api"}
 {"category": "structure", "id": "data:telemetry-store", "path": ".knowledge/data/telemetry-store.md", "role": "supporting", "title": "Telemetry Store", "type": "data"}
 {"category": "constraint", "id": "decision:distribution-channels", "path": ".knowledge/decision/distribution-channels.md", "role": "supporting", "title": "Distribution Channels", "type": "decision"}
+{"category": "constraint", "id": "decision:embedded-viewer-mounting", "path": ".knowledge/decision/embedded-viewer-mounting.md", "role": "supporting", "title": "Embedded Viewer Mounting", "type": "decision"}
 {"category": "constraint", "id": "decision:primary-workflows", "path": ".knowledge/decision/primary-workflows.md", "role": "supporting", "title": "Primary Workflows", "type": "decision"}
 {"category": "behavior", "id": "flow:download-dotnet-instrumentation", "path": ".knowledge/flow/download-dotnet-instrumentation.md", "role": "primary", "title": ".NET Instrumentation Download", "type": "flow"}
 {"category": "behavior", "id": "flow:download-java-agent", "path": ".knowledge/flow/download-java-agent.md", "role": "primary", "title": "Java Agent Download", "type": "flow"}

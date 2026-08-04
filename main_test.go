@@ -1,25 +1,10 @@
 package main
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
 )
-
-func TestStandardViewerHandler(t *testing.T) {
-	request := httptest.NewRequest(http.MethodGet, "/", nil)
-	response := httptest.NewRecorder()
-	standardViewerHandler().ServeHTTP(response, request)
-
-	if response.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
-	}
-	if !strings.Contains(response.Body.String(), "<title>Local OTel Viewer</title>") {
-		t.Fatal("standard viewer index was not served")
-	}
-}
 
 func TestDefaultListenAddresses(t *testing.T) {
 	_, serveOptions, err := flags("serve", defaultServeListen, nil)

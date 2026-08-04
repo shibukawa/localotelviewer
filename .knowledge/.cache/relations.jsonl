@@ -9,6 +9,10 @@
 {"context": "body", "path": ".knowledge/decision/distribution-channels.md", "source": "decision:distribution-channels", "target": "system:nix-flake", "target_category": "external", "target_type": "system"}
 {"context": "body", "path": ".knowledge/decision/distribution-channels.md", "source": "decision:distribution-channels", "target": "requirement:package-manager-install", "target_category": "objective", "target_type": "requirement"}
 {"context": "body", "path": ".knowledge/decision/distribution-channels.md", "source": "decision:distribution-channels", "target": "policy:release-artifact-policy", "target_category": "constraint", "target_type": "policy"}
+{"context": "body", "path": ".knowledge/decision/embedded-viewer-mounting.md", "source": "decision:embedded-viewer-mounting", "target": "system:go-implementation", "target_category": "external", "target_type": "system"}
+{"context": "body", "path": ".knowledge/decision/embedded-viewer-mounting.md", "source": "decision:embedded-viewer-mounting", "target": "ui:web-viewer", "target_category": "interface", "target_type": "ui"}
+{"context": "body", "path": ".knowledge/decision/embedded-viewer-mounting.md", "source": "decision:embedded-viewer-mounting", "target": "api:otlp-ingest", "target_category": "interface", "target_type": "api"}
+{"context": "body", "path": ".knowledge/decision/embedded-viewer-mounting.md", "source": "decision:embedded-viewer-mounting", "target": "policy:release-artifact-policy", "target_category": "constraint", "target_type": "policy"}
 {"context": "body", "path": ".knowledge/decision/primary-workflows.md", "source": "decision:primary-workflows", "target": "flow:process-wrapper", "target_category": "behavior", "target_type": "flow"}
 {"context": "body", "path": ".knowledge/decision/primary-workflows.md", "source": "decision:primary-workflows", "target": "flow:process-dotnet", "target_category": "behavior", "target_type": "flow"}
 {"context": "body", "path": ".knowledge/decision/primary-workflows.md", "source": "decision:primary-workflows", "target": "flow:process-java", "target_category": "behavior", "target_type": "flow"}

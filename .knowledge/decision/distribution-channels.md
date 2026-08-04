@@ -27,7 +27,7 @@ reasoning:
     benefit: any commit, branch, or tag is runnable with nix run without waiting for a release
     benefit_2: idiomatic nix, reproducible, no per-platform hash table
     cost: vendorHash must be refreshed when go.mod changes
-    enabled_by: internal/viewer/web build output is committed, so no npm step is needed
+    enabled_by: viewer/webui/web build output is committed, so no npm step is needed
 rejected:
   homebrew_core:
     reason: notability bar plus an external pull request per release
