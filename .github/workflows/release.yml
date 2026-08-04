@@ -27,6 +27,32 @@ jobs:
           go-version-file: go.mod
           check-latest: true
 
+      # GoReleaser updates the tap last, so an unusable token surfaces only
+      # after the release is already published. Check it while nothing has
+      # been published yet.
+      - name: Verify Homebrew tap access
+        if: github.ref_type == 'tag'
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
+            echo "::error::HOMEBREW_TAP_TOKEN is not set. Add it as a repository secret before tagging."
+            exit 1
+          fi
+          body=$(mktemp)
+          code=$(curl --silent --show-error --output "$body" --write-out '%{http_code}' \
+            --header "Authorization: Bearer $HOMEBREW_TAP_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/shibukawa/homebrew-tap)
+          if [ "$code" != "200" ]; then
+            echo "::error::HOMEBREW_TAP_TOKEN cannot read shibukawa/homebrew-tap (HTTP $code). It is missing, expired, or scoped to the wrong repository."
+            exit 1
+          fi
+          if [ "$(jq -r '.permissions.push' "$body")" != "true" ]; then
+            echo "::error::HOMEBREW_TAP_TOKEN can read shibukawa/homebrew-tap but cannot write to it. Grant Contents: Read and write."
+            exit 1
+          fi
+
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v6
         with:

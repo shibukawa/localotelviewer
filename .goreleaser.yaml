@@ -89,6 +89,6 @@ homebrew_casks:
         # The binary is ad-hoc signed by the Go linker but not notarized, so the
         # cask download must be released from Gatekeeper quarantine.
         install: |
-          if system_command("/usr/bin/xattr", args: ["-h"]).exit_status == 0
+          if system_command("/usr/bin/xattr", args: ["-h"]).exit_status.zero?
             system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/localotelviewer"]
           end

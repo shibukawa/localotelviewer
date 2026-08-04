@@ -6,6 +6,9 @@ ARG BUILDARCH
 ARG TARGETARCH
 ARG TARGETOS
 ARG UPX_VERSION=5.2.0
+# Matches the default in main.go, so a plain `docker build` reports a dev
+# build. The container workflow passes the release version on a tag.
+ARG VERSION=1.0.0-dev
 
 RUN apt-get update \
     && apt-get install --no-install-recommends -y ca-certificates curl xz-utils \
@@ -36,7 +39,7 @@ COPY viewer ./viewer
 RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
-    go build -buildvcs=false -trimpath -ldflags="-s -w" -o /out/localotelviewer . \
+    go build -buildvcs=false -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/localotelviewer . \
     && upx --lzma /out/localotelviewer \
     && upx --test /out/localotelviewer
 
